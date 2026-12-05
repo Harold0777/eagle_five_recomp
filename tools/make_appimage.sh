@@ -31,6 +31,10 @@ DESTDIR="$APPDIR" cmake --install "$BUILD" --prefix /usr
 
 install -Dm644 "$ROOT/tools/ac5_settings.default.ini" \
   "$APPDIR/usr/share/eagle_five/ac5_settings.default.ini"
+install -Dm755 "$ROOT/tools/make_image.py" \
+  "$APPDIR/usr/share/eagle_five/tools/make_image.py"
+install -Dm644 "$ROOT/tools/ps2recomp/elf.py" \
+  "$APPDIR/usr/share/eagle_five/tools/ps2recomp/elf.py"
 if [ -f "$ROOT/tools/ac5_pipelines.keys" ]; then
   install -Dm644 "$ROOT/tools/ac5_pipelines.keys" \
     "$APPDIR/usr/share/eagle_five/ac5_pipelines.keys"
@@ -50,22 +54,152 @@ Terminal=false
 EOF
 
 cat > "$ROOT/packaging/AppRun" <<'EOF'
-#!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
+REPO_ROOT="$(cd "$HERE/.." && pwd)"
 export PATH="$HERE/usr/bin:$PATH"
 export LD_LIBRARY_PATH="$HERE/usr/lib:${LD_LIBRARY_PATH:-}"
 
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}/eagle_five"
 mkdir -p "$DATA"
-ln -sfn "$HERE/usr/share/eagle_five/shaders" "$DATA/shaders"
-[ -d "$DATA/config" ] || cp -r "$HERE/usr/share/eagle_five/config" "$DATA/config"
-[ -f "$DATA/ac5_settings.ini" ] || cp "$HERE/usr/share/eagle_five/ac5_settings.default.ini" "$DATA/ac5_settings.ini"
-[ -f "$DATA/ac5_pipelines.keys" ] || [ ! -f "$HERE/usr/share/eagle_five/ac5_pipelines.keys" ] || cp "$HERE/usr/share/eagle_five/ac5_pipelines.keys" "$DATA/ac5_pipelines.keys"
+
+if [ -d "$HERE/usr/share/eagle_five" ]; then
+    SHARE="$HERE/usr/share/eagle_five"
+    SHADERS_SRC="$SHARE/shaders"
+    CONFIG_SRC="$SHARE/config"
+    INI_SRC="$SHARE/ac5_settings.default.ini"
+    KEYS_SRC="$SHARE/ac5_pipelines.keys"
+    LAUNCHER="$SHARE/tools/ac5_launcher.py"
+    MAKE_IMAGE="$SHARE/tools/make_image.py"
+else
+    SHADERS_SRC="$REPO_ROOT/shaders"
+    CONFIG_SRC="$REPO_ROOT/config"
+    INI_SRC="$REPO_ROOT/tools/ac5_settings.default.ini"
+    KEYS_SRC="$REPO_ROOT/tools/ac5_pipelines.keys"
+    LAUNCHER="$REPO_ROOT/tools/ac5_launcher.py"
+    MAKE_IMAGE="$REPO_ROOT/tools/make_image.py"
+fi
+
+[ -d "$SHADERS_SRC" ] && ln -sfn "$SHADERS_SRC" "$DATA/shaders"
+[ -d "$DATA/config" ] || [ ! -d "$CONFIG_SRC" ] || cp -r "$CONFIG_SRC" "$DATA/config"
+[ -f "$DATA/ac5_settings.ini" ] || [ ! -f "$INI_SRC" ] || cp "$INI_SRC" "$DATA/ac5_settings.ini"
+[ -f "$DATA/ac5_pipelines.keys" ] || [ ! -f "$KEYS_SRC" ] || cp "$KEYS_SRC" "$DATA/ac5_pipelines.keys"
 
 cd "$DATA"
-export AC5_BIN="$HERE/usr/bin/ac5"
+AC5_BIN="$HERE/usr/bin/ac5"
+[ -x "$AC5_BIN" ] || AC5_BIN="$REPO_ROOT/build/ac5"
+export AC5_BIN
 export PS2_SETTINGS_FILE="$DATA/ac5_settings.ini"
-exec python3 "$HERE/usr/share/eagle_five/tools/ac5_launcher.py" "$@"
+
+show_error() {
+    if command -v kdialog >/dev/null 2>&1; then
+        kdialog --title "Eagle Five - Erro" --error "$1"
+    elif command -v zenity >/dev/null 2>&1; then
+        zenity --error --title="Eagle Five - Erro" --text="$1"
+    else
+        printf 'Erro: %s\n' "$1" >&2
+    fi
+}
+
+pick_iso() {
+    if command -v kdialog >/dev/null 2>&1; then
+        kdialog --title "Eagle Five - Selecione a ISO do Ace Combat 5" \
+                --getopenfilename "$HOME" "*.iso *.ISO|PS2 ISO (*.iso)"
+    elif command -v zenity >/dev/null 2>&1; then
+        zenity --file-selection \
+               --title="Eagle Five - Selecione a ISO do Ace Combat 5" \
+               --file-filter="PS2 ISO | *.iso *.ISO"
+    elif [ -t 0 ]; then
+        printf 'Caminho completo para a ISO do Ace Combat 5: ' >&2
+        read -r p
+        printf '%s' "$p"
+    fi
+}
+
+launch_direct() {
+    # Se já passou --disc na linha de comando, respeita direto
+    for arg in "$@"; do
+        if [ "$arg" = "--disc" ]; then
+            exec "$AC5_BIN" --data "$DATA" "$@"
+        fi
+    done
+
+    ISO_FILE="$DATA/iso_path.txt"
+    ISO=""
+    if [ -f "$ISO_FILE" ]; then
+        ISO="$(cat "$ISO_FILE")"
+    fi
+
+    if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
+        ISO="$(pick_iso)"
+        if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
+            exit 0
+        fi
+        printf '%s\n' "$ISO" > "$ISO_FILE"
+    fi
+
+    if [ ! -f "$DATA/ps2_image.bin" ]; then
+        if ! command -v python3 >/dev/null 2>&1 || [ ! -f "$MAKE_IMAGE" ]; then
+            show_error "Não foi possível gerar ps2_image.bin (python3 ou make_image.py ausente)."
+            exit 1
+        fi
+        ERR="$(python3 "$MAKE_IMAGE" "$ISO" "$DATA" 2>&1)"
+        if [ "$?" -ne 0 ] || [ ! -f "$DATA/ps2_image.bin" ]; then
+            rm -f "$ISO_FILE"
+            show_error "Falha ao extrair ps2_image.bin da ISO selecionada:\n\n$ERR"
+            exit 1
+        fi
+    fi
+
+    exec "$AC5_BIN" --data "$DATA" --disc "$ISO" "$@"
+}
+
+MISSING=""
+if [ ! -f "$LAUNCHER" ]; then
+    MISSING="${MISSING}- Script do launcher (ac5_launcher.py)\n"
+fi
+if ! command -v python3 >/dev/null 2>&1; then
+    MISSING="${MISSING}- Python 3 (python3)\n- Binding Qt6 para Python (PySide6 ou PyQt6)\n"
+else
+    if ! python3 -c "import PySide6" >/dev/null 2>&1 && \
+       ! python3 -c "import PyQt6" >/dev/null 2>&1; then
+        MISSING="${MISSING}- Binding Qt6 para Python (PySide6 ou PyQt6)\n"
+    fi
+fi
+
+# Tudo presente: abre o launcher normalmente
+if [ -z "$MISSING" ]; then
+    exec python3 "$LAUNCHER" "$@"
+fi
+
+# Faltam componentes: mostra o que falta e oferece iniciar o jogo direto
+MSG="$(printf 'Não foi possível abrir o launcher porque faltam os seguintes componentes:\n\n%b\nDeseja iniciar o jogo diretamente sem o launcher?' "$MISSING")"
+
+if command -v kdialog >/dev/null 2>&1; then
+    kdialog --title "Eagle Five - Launcher indisponível" \
+            --yes-label "Iniciar jogo direto" \
+            --no-label "Cancelar" \
+            --warningyesno "$MSG"
+    [ "$?" -eq 0 ] || exit 0
+    launch_direct "$@"
+elif command -v zenity >/dev/null 2>&1; then
+    zenity --question \
+           --title="Eagle Five - Launcher indisponível" \
+           --ok-label="Iniciar jogo direto" \
+           --cancel-label="Cancelar" \
+           --text="$MSG"
+    [ "$?" -eq 0 ] || exit 0
+    launch_direct "$@"
+elif [ -t 0 ]; then
+    printf '%s\n\n[S/n]: ' "$MSG"
+    read -r ans
+    case "$ans" in
+        [nN]*) exit 0 ;;
+        *) launch_direct "$@" ;;
+    esac
+else
+    printf '%s\nIniciando jogo diretamente...\n' "$MSG" >&2
+    launch_direct "$@"
+fi
 EOF
 chmod +x "$ROOT/packaging/AppRun"
 

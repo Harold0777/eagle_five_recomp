@@ -769,14 +769,34 @@ def backup_root():
 def find_exe():
     if APPIMAGE_BIN and Path(APPIMAGE_BIN).is_file():
         return Path(APPIMAGE_BIN)
-    cands = [ROOT, ROOT / "build" / PLAT_DIR]
-    if (ROOT / "build").is_dir():
-        cands += sorted(p for p in (ROOT / "build").iterdir() if p.is_dir())
+    exe_name = "ac5.exe" if os.name == "nt" else "ac5"
+    plat = "windows" if os.name == "nt" else ("macos" if sys.platform == "darwin" else "linux")
+    cands = [
+        ROOT,
+        ROOT / "build",
+        ROOT / "build" / plat,
+        ROOT / "AppDir" / "usr" / "bin",
+        ROOT / "linuxdeploy-root" / "usr" / "bin",
+    ]
+    for pattern in ("build*", "out*"):
+        for d in sorted(ROOT.glob(pattern)):
+            if d.is_dir():
+                cands.append(d)
+                cands.append(d / plat)
+                cands.append(d / "Release")
+                cands.append(d / "Debug")
+    seen = set()
     for d in cands:
-        if (d / EXE_NAME).is_file():
-            return d / EXE_NAME
-    return ROOT / "build" / PLAT_DIR / EXE_NAME
-
+        cand = d / exe_name
+        if cand in seen:
+            continue
+        seen.add(cand)
+        if cand.is_file():
+            return cand
+    which = shutil.which(exe_name)
+    if which:
+        return Path(which)
+    return ROOT / "build" / plat / exe_name
 
 # ---------------------------------------------------------------------------
 # Verificação da ISO (ISO9660, setores de 2048 bytes)
@@ -2331,7 +2351,20 @@ class Launcher(W.QMainWindow):
                             (tr("ISO VERIFICADA // %s") % serial) if self.ok else msg)
             self.st_detail.setText("%s  ·  %.2f GB" % (
                 os.path.basename(p), os.path.getsize(p) / 1024 ** 3))
-        self.play_btn.setEnabled(self.ok or self.proc is not None)
+        missing = []
+        if not self.exe().is_file():
+            missing.append("Executável ac5")
+        if not self.ok:
+            missing.append("ISO do jogo (o ac5 abrirá o seletor nativo)")
+        ini_p = (GAME_DIR or self.exe().parent) / "ac5_settings.ini"
+        if not ini_p.is_file():
+            missing.append("ac5_settings.ini (serão usados os padrões)")
+        if missing:
+            cur_detail = self.st_detail.text()
+            miss_txt = "Faltando: " + " · ".join(missing)
+            self.st_detail.setText((cur_detail + "  |  " + miss_txt) if cur_detail else miss_txt)
+        can_direct = self.exe().is_file()
+        self.play_btn.setEnabled(self.ok or can_direct or self.proc is not None)
         self.play_btn.update()
         self.refresh_cmd()
 
@@ -2403,9 +2436,19 @@ class Launcher(W.QMainWindow):
 
     # ---------------- definições ----------------
     def exe(self):
-        if APPIMAGE_BIN:
+        if APPIMAGE_BIN and Path(APPIMAGE_BIN).is_file():
             return Path(APPIMAGE_BIN)
-        return Path(self.exe_edit.text().strip())
+        raw = self.exe_edit.text().strip() if hasattr(self, "exe_edit") else ""
+        if raw:
+            p = Path(raw)
+            if p.is_file():
+                return p
+        detected = find_exe()
+        if detected.is_file() and hasattr(self, "exe_edit") and raw != str(detected):
+            self.exe_edit.blockSignals(True)
+            self.exe_edit.setText(str(detected))
+            self.exe_edit.blockSignals(False)
+        return detected
 
     bind_mode = "controller"
     selected_bind_key = "cross"
@@ -2734,19 +2777,18 @@ class Launcher(W.QMainWindow):
         if self.proc:
             self.stop_game()
             return
-        if not self.ok:
-            return
         if not self.exe().is_file():
             W.QMessageBox.critical(self, tr("Erro"), tr("Executável não encontrado:\n%s")
                                    % self.exe())
             return
         if not self.save_settings(quiet=True):
             return
-        try:
-            self.ensure_image()
-        except Exception as e:
-            W.QMessageBox.critical(self, tr("Erro"), tr("Não foi possível gerar o ps2_image.bin:\n%s") % e)
-            return
+        if self.ok:
+            try:
+                self.ensure_image()
+            except Exception as e:
+                W.QMessageBox.critical(self, tr("Erro"), tr("Não foi possível gerar o ps2_image.bin:\n%s") % e)
+                return
         self.persist_cfg()
         env = QtCore.QProcessEnvironment.systemEnvironment()
         for k, v in self.extra_env().items():
@@ -2762,6 +2804,9 @@ class Launcher(W.QMainWindow):
         self.log.appendPlainText("$ " + self.cmd_lbl.text())
         self.proc = p
         cmd = self.build_cmd()
+        if not self.ok and "--disc" in cmd:
+            idx = cmd.index("--disc")
+            del cmd[idx:idx + 2]
         p.start(cmd[0], cmd[1:])
         self.play_btn.running = True
         self.play_btn.setText(tr("ABORTAR"))
