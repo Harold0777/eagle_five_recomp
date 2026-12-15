@@ -28,6 +28,8 @@ void ps2_ui_set_visible(int on);
 int  ps2_ui_blocks_game_input(void);
 void ps2_ui_draw(VkCommandBuffer cmd);
 void ps2_ui_swapchain_changed(uint32_t image_count);
+void ps2_ui_set_setup_mode(int on, const char *err_msg);
+int  ps2_ui_setup_poll(char *out_path, size_t cap);
 
 typedef struct {
     uint32_t scale;

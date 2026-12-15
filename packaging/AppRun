@@ -119,28 +119,11 @@ fi
 MSG="$(printf 'Não foi possível abrir o launcher porque faltam os seguintes componentes:\n\n%b\nDeseja iniciar o jogo diretamente sem o launcher?' "$MISSING")"
 
 if command -v kdialog >/dev/null 2>&1; then
-    kdialog --title "Eagle Five - Launcher indisponível" \
-            --yes-label "Iniciar jogo direto" \
-            --no-label "Cancelar" \
-            --warningyesno "$MSG"
-    [ "$?" -eq 0 ] || exit 0
-    launch_direct "$@"
-elif command -v zenity >/dev/null 2>&1; then
-    zenity --question \
-           --title="Eagle Five - Launcher indisponível" \
-           --ok-label="Iniciar jogo direto" \
-           --cancel-label="Cancelar" \
-           --text="$MSG"
-    [ "$?" -eq 0 ] || exit 0
     launch_direct "$@"
 elif [ -t 0 ]; then
     printf '%s\n\n[S/n]: ' "$MSG"
     read -r ans
     case "$ans" in
         [nN]*) exit 0 ;;
-        *) launch_direct "$@" ;;
-    esac
-else
-    printf '%s\nIniciando jogo diretamente...\n' "$MSG" >&2
     launch_direct "$@"
 fi

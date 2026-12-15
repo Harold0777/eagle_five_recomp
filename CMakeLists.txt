@@ -76,6 +76,7 @@ set(RUNTIME_SOURCES
     runtime/src/ps2_capture.c
     runtime/src/ps2_statecap.c
     runtime/src/ps2_settings.c
+    runtime/src/ps2_image.c
     runtime/src/ps2_mod.c
     runtime/src/ps2_hook.c
     runtime/src/ps2_modapi.c

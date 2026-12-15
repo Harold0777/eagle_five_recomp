@@ -1255,6 +1255,10 @@ static void *vblank_timer(void *unused) {
             next_report = 5;
             continue;
         }
+        if (now == 0) {
+            quiet = 0;
+            continue;
+        }
         if (++quiet < next_report * 60u) continue;
         if (pthread_mutex_trylock(&ee_lock) == 0) {
             report_stall(now, quiet / 60u);

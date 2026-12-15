@@ -391,6 +391,10 @@ void ps2_settings_load(void) {
             slot[1] = b;
             continue;
         }
+        if (!strcmp(section, "paths") && !strcmp(key, "disc")) {
+            snprintf(ps2_cfg.disc_path, sizeof(ps2_cfg.disc_path), "%s", val);
+            continue;
+        }
         if (!strcmp(section, "analog")) {
             static const char *const old_invert[4] = {
                 "left_invert_x", "left_invert_y", "right_invert_x", "right_invert_y",
@@ -456,6 +460,8 @@ void ps2_settings_save(void) {
         fprintf(f, "%-26s = %3d %3d    ; %s, %s\n", act_keys[a], ps2_cfg.pad[a][0],
                 ps2_cfg.pad[a][1], ps2_padbind_name(ps2_cfg.pad[a][0]),
                 ps2_padbind_name(ps2_cfg.pad[a][1]));
+    if (ps2_cfg.disc_path[0])
+        fprintf(f, "\n[paths]\ndisc = %s\n", ps2_cfg.disc_path);
     if (fclose(f) != 0) { ps2_log("settings: write to %s failed", tmp); return; }
     remove(path);
     if (rename(tmp, path) != 0) ps2_log("settings: cannot replace %s", path);

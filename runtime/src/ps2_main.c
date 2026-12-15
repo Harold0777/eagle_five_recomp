@@ -1,5 +1,15 @@
 #include "ps2_runtime.h"
 #include "ps2_settings.h"
+#include "ps2_image.h"
+#include "ps2_ui.h"
+
+#include <stdio.h>
+static int ps2_file_exists(const char *p) {
+    FILE *f = fopen(p, "rb");
+    if (!f) return 0;
+    fclose(f);
+    return 1;
+}
 #include "ps2_hle.h"
 #include "ps2_statecap.h"
 #include "ps2_capture.h"
@@ -626,6 +636,60 @@ int main(int argc, char **argv) {
         extern void ps2_hook_selftest_attach(void);
         ps2_hook_selftest_attach();
     }
+    int video_inited = 0;
+    ps2_settings_load();
+    if (!disc && ps2_cfg.disc_path[0])
+        disc = ps2_cfg.disc_path;
+    {
+        char img_path[1024], img_err[256] = "";
+        const char *img_dir = (dir && *dir) ? dir : ".";
+        snprintf(img_path, sizeof(img_path), "%s/ps2_image.bin", img_dir);
+        if (!ps2_file_exists(img_path) && disc && *disc) {
+            if (ps2_image_build(disc, img_dir, NULL, img_err, sizeof(img_err)) == 0)
+                ps2_log("image: built %s from '%s'", img_path, disc);
+            else
+                ps2_log("image: failed to build from '%s': %s", disc, img_err);
+        }
+        if ((!ps2_file_exists(img_path) || !disc || !*disc || !ps2_file_exists(disc)) && want_video) {
+            if (!img_err[0] && (!disc || !*disc))
+                snprintf(img_err, sizeof(img_err), "No Ace Combat 5 ISO configured.");
+            else if (!img_err[0] && !ps2_file_exists(disc))
+                snprintf(img_err, sizeof(img_err), "Configured ISO not found: %s", disc);
+            ps2_video_hidden(want_hidden);
+            if (ps2_video_init("Ace Combat 5 - The Unsung War", 640, 448) == 0) {
+                char picked[512];
+                int rc;
+                video_inited = 1;
+                ps2_ui_set_setup_mode(1, img_err[0] ? img_err : NULL);
+                for (;;) {
+                    rc = ps2_ui_setup_poll(picked, sizeof(picked));
+                    if (rc < 0) {
+                        ps2_video_shutdown();
+                        return 0;
+                    }
+                    if (rc > 0) {
+                        int ok;
+                        img_err[0] = '\0';
+                        if (!ps2_file_exists(img_path))
+                            ok = (ps2_image_build(picked, img_dir, NULL, img_err, sizeof(img_err)) == 0);
+                        else
+                            ok = (ps2_image_probe(picked, img_err, sizeof(img_err)) == 0);
+                        if (ok) {
+                            snprintf(ps2_cfg.disc_path, sizeof(ps2_cfg.disc_path), "%s", picked);
+                            ps2_settings_save();
+                            disc = ps2_cfg.disc_path;
+                            ps2_log("image: configured disc '%s'", disc);
+                            break;
+                        }
+                        ps2_ui_set_setup_mode(1, img_err);
+                    }
+                    (void)ps2_video_frame();
+                    SDL_Delay(16);
+                }
+                ps2_ui_set_setup_mode(0, NULL);
+            }
+        }
+    }
     if (load_image(dir) != 0) return 1;
     ps2_mod_init();
     if (disc && ps2_vfs_open(disc) != 0)
@@ -645,9 +709,8 @@ int main(int argc, char **argv) {
         bad += nufile_selftest("\\SYSTEM.CNF;1");
         return bad ? 1 : 0;
     }
-    ps2_settings_load();
-    ps2_video_hidden(want_hidden);
-    if (want_video && ps2_video_init("Ace Combat 5 - The Unsung War", 640, 448) != 0) {
+    if (!video_inited) ps2_video_hidden(want_hidden);
+    if (!video_inited && want_video && ps2_video_init("Ace Combat 5 - The Unsung War", 640, 448) != 0) {
         ps2_log("warning: no video output; running headless");
         want_video = 0;
     }

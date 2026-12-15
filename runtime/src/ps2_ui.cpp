@@ -1017,7 +1017,89 @@ static PFN_vkVoidFunction imgui_vk_loader(const char* name, void* ud) {
     return f;
 }
 
+
+/* --- First-time ISO/ELF setup overlay --- */
+static int         g_setup_mode = 0;
+static int         g_setup_done = 0;
+static int         g_setup_quit = 0;
+static char        g_setup_path[512] = "";
+static char        g_setup_err[256]  = "";
+static SDL_Window *g_setup_win = NULL;
+
+static void SDLCALL ps2_setup_dialog_cb(void *userdata, const char * const *filelist, int filter) {
+    (void)userdata;
+    (void)filter;
+    if (filelist && filelist[0] && filelist[0][0]) {
+        SDL_snprintf(g_setup_path, sizeof(g_setup_path), "%s", filelist[0]);
+        g_setup_err[0] = '\0';
+    }
+}
+
+extern "C" void ps2_ui_set_setup_mode(int on, const char *err_msg) {
+    g_setup_mode = on ? 1 : 0;
+    g_setup_done = 0;
+    g_setup_quit = 0;
+    if (err_msg && err_msg[0])
+        SDL_snprintf(g_setup_err, sizeof(g_setup_err), "%s", err_msg);
+    else
+        g_setup_err[0] = '\0';
+    ps2_ui_set_visible(g_setup_mode);
+}
+
+extern "C" int ps2_ui_setup_poll(char *out_path, size_t cap) {
+    if (g_setup_quit) return -1;
+    if (g_setup_done) {
+        if (out_path && cap > 0)
+            SDL_snprintf(out_path, cap, "%s", g_setup_path);
+        g_setup_done = 0;
+        return 1;
+    }
+    return 0;
+}
+
+static void draw_setup_window(void) {
+    ImGuiIO &io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(560.0f, 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowFocus();
+    if (ImGui::Begin("Ace Combat 5 - First-Time Setup", NULL,
+                     ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize)) {
+        ImGui::TextWrapped(
+            "Select your Ace Combat 5 (NTSC-U / SLUS_208.51) ISO image or extracted SLUS_208.51 ELF. "
+            "ps2_image.bin will be generated automatically and the path will be saved.");
+        ImGui::Spacing();
+        ImGui::SetNextItemWidth(-95.0f);
+        ImGui::InputText("##setup_disc_path", g_setup_path, sizeof(g_setup_path));
+        ImGui::SameLine();
+        if (ImGui::Button("Browse...", ImVec2(85.0f, 0.0f))) {
+            static const SDL_DialogFileFilter filters[] = {
+                { "PS2 ISO / ELF", "iso;ISO;51;elf;ELF" },
+                { "All files", "*" }
+            };
+            SDL_ShowOpenFileDialog(ps2_setup_dialog_cb, NULL, g_setup_win, filters, 2, NULL, false);
+        }
+        if (g_setup_err[0]) {
+            ImGui::Spacing();
+            ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.35f, 1.0f), "%s", g_setup_err);
+        }
+        ImGui::Spacing();
+        if (ImGui::Button("Start Game", ImVec2(120.0f, 0.0f))) {
+            if (g_setup_path[0])
+                g_setup_done = 1;
+            else
+                SDL_snprintf(g_setup_err, sizeof(g_setup_err), "Please select an ISO or ELF file first.");
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Quit", ImVec2(80.0f, 0.0f))) {
+            g_setup_quit = 1;
+        }
+    }
+    ImGui::End();
+}
+
 int ps2_ui_init(const ps2_ui_init_info *info) {
+    g_setup_win = info ? info->window : NULL;
     if (g_init) return 0;
     if (!info || !info->window) return -1;
     IMGUI_CHECKVERSION();
@@ -1100,6 +1182,7 @@ int ps2_ui_blocks_game_input(void) {
 }
 
 int ps2_ui_event(const SDL_Event *e) {
+    if (e && e->type == SDL_EVENT_QUIT) g_setup_quit = 1;
     if (!g_init) return 0;
     if (e->type == SDL_EVENT_KEY_DOWN && e->key.key == SDLK_F4 && !e->key.repeat) {
         ps2_ui_set_visible(!g_visible);
@@ -1149,6 +1232,7 @@ void ps2_ui_draw(VkCommandBuffer cmd) {
         draw_capture_popup();
     }
     if (shown()) draw_quit_prompt();
+    if (g_setup_mode) { draw_setup_window(); }
     ImGui::Render();
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);
 }

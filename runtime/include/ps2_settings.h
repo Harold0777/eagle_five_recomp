@@ -76,6 +76,7 @@ typedef struct ps2_settings {
     int   mouse_enabled, mouse_roll, mouse_invert_y;
     float mouse_sens, mouse_look_sens;
     int   mouse_look[PS2_BIND_SLOTS];
+    char  disc_path[512];
 } ps2_settings;
 
 extern ps2_settings ps2_cfg;
