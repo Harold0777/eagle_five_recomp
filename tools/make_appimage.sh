@@ -217,6 +217,7 @@ if [ -x "$ROOT/linuxdeploy-root/usr/bin/linuxdeploy" ]; then
   export PATH="$ROOT/linuxdeploy-root/usr/bin:$PATH"
   export APPIMAGE_EXTRACT_AND_RUN=1
 fi
+cp -f "$ROOT/recomplauncher.json" "${APPDIR:-AppDir}/" 2>/dev/null || true
 $LD \
   --appdir "$APPDIR" \
   --exclude-library "libvulkan*" \
@@ -224,6 +225,6 @@ $LD \
   --desktop-file "$ROOT/packaging/eagle_five.desktop" \
   --icon-file "$ROOT/packaging/eagle_five.png" \
   --custom-apprun "$ROOT/packaging/AppRun" \
-  --output appimage
+--output appimage
 
 echo "Gerado: $ROOT/$OUTPUT"

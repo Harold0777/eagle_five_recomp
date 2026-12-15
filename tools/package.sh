@@ -136,6 +136,8 @@ if find "$STAGE" \( -iname 'ps2_image*' -o -iname 'SLUS_*' -o -iname '*.iso' \) 
     exit 1
 fi
 
+cp -f recomplauncher.json "$STAGE/" 2>/dev/null || true
+
 # --- gerar tar + sha256 ---
 cd "$DIST"
 tar -czf "$NAME.tar.gz" "$NAME"

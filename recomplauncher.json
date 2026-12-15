@@ -1,0 +1,20 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Ace Combat 5 PS2 Disc Image",
+      "check": {
+        "iso9660": "SLUS_208.51"
+      }
+    }
+  ],
+  "start": {
+    "program": "ac5",
+    "args": [
+      "--disc",
+      "{input:game}"
+    ]
+  }
+}
