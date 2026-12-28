@@ -35,7 +35,7 @@ enum { PS2_ASPECT_STRETCH, PS2_ASPECT_AUTO, PS2_ASPECT_4_3, PS2_ASPECT_16_9,
 enum { PS2_PRESENT_MAILBOX, PS2_PRESENT_FIFO, PS2_PRESENT_IMMEDIATE,
        PS2_PRESENT_FIFO_RELAXED };
 enum { PS2_HUD_STRETCHED, PS2_HUD_CENTERED };
-enum { PS2_LAYOUT_CLASSIC, PS2_LAYOUT_MODERN };
+enum { PS2_LAYOUT_CLASSIC, PS2_LAYOUT_MODERN, PS2_LAYOUT_CUSTOM };
 #define PS2_INTERNAL_RES_MAX 8
 
 typedef struct ps2_settings {
@@ -75,6 +75,7 @@ typedef struct ps2_settings {
     int   pad_layout;    /* PS2_LAYOUT_*: which swap the pad bindings carry */
     int   key[PS2_ACT_COUNT][PS2_BIND_SLOTS];
     int   pad[PS2_ACT_COUNT][PS2_BIND_SLOTS];
+    int   pad_custom[PS2_ACT_COUNT][PS2_BIND_SLOTS];   /* kept while another layout is on */
     float deadzone;
     float axis_scale;
     float button_deadzone;
@@ -98,6 +99,10 @@ void ps2_settings_apply_preset(ps2_settings *s, int preset);
 /* Swaps L1/L2, R1/R2, and Square/Select on the pad. Does nothing when
  * s->pad_layout is that layout already. */
 void ps2_settings_set_pad_layout(ps2_settings *s, int layout);
+void ps2_settings_edit_pad(ps2_settings *s);       /* before a row is changed by hand */
+void ps2_settings_reset_pad(ps2_settings *s);      /* the shown preset's rows again */
+int  ps2_settings_has_custom_pad(const ps2_settings *s);
+void ps2_settings_copy_to_custom_pad(ps2_settings *s);   /* Custom = the rows shown */
 int  ps2_settings_preset_matches(const ps2_settings *s);
 void ps2_settings_load(void);
 void ps2_settings_save(void);

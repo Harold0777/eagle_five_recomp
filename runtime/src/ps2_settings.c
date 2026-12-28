@@ -136,6 +136,8 @@ void ps2_settings_default_bindings(ps2_settings *s, int keyboard, int pad) {
     }
 }
 
+static int clampi(int v, int lo, int hi);
+
 static void swap_pad(ps2_settings *s, int a, int b) {
     for (int k = 0; k < PS2_BIND_SLOTS; k++) {
         int t = s->pad[a][k];
@@ -144,34 +146,66 @@ static void swap_pad(ps2_settings *s, int a, int b) {
     }
 }
 
-void ps2_settings_set_pad_layout(ps2_settings *s, int layout) {
-    layout = layout == PS2_LAYOUT_MODERN ? PS2_LAYOUT_MODERN : PS2_LAYOUT_CLASSIC;
-    if (s->pad_layout == layout) return;
+/* The rows Classic or Modern puts in the controller table. */
+static void layout_rows(ps2_settings *s, int layout) {
+    ps2_settings_default_bindings(s, 0, 1);
+    if (layout != PS2_LAYOUT_MODERN) return;
     swap_pad(s, PS2_ACT_L1, PS2_ACT_L2);
     swap_pad(s, PS2_ACT_R1, PS2_ACT_R2);
     swap_pad(s, PS2_ACT_SQUARE, PS2_ACT_SELECT);
+}
+
+int ps2_settings_has_custom_pad(const ps2_settings *s) {
+    static const int none[PS2_ACT_COUNT][PS2_BIND_SLOTS];
+    return s->pad_layout == PS2_LAYOUT_CUSTOM || memcmp(s->pad_custom, none, sizeof none) != 0;
+}
+
+void ps2_settings_set_pad_layout(ps2_settings *s, int layout) {
+    layout = clampi(layout, PS2_LAYOUT_CLASSIC, PS2_LAYOUT_CUSTOM);
+    if (s->pad_layout == layout) return;
+    if (s->pad_layout == PS2_LAYOUT_CUSTOM)
+        memcpy(s->pad_custom, s->pad, sizeof s->pad);
+    if (layout != PS2_LAYOUT_CUSTOM) {
+        layout_rows(s, layout);
+    } else if (ps2_settings_has_custom_pad(s)) {
+        memcpy(s->pad, s->pad_custom, sizeof s->pad);
+    }   /* with no Custom set saved yet, it starts from the rows on screen */
     s->pad_layout = layout;
 }
 
-/* A settings file written before controller_layout existed loads with the
- * default layout whatever its bindings are. Read the layout off the
- * first binding slot of the three swapped pairs: all default means Classic, all
- * swapped means Modern, anything else keeps what the file said. */
-static void detect_pad_layout(ps2_settings *s) {
-    static const int pairs[3][2] = {
-        { PS2_ACT_L1, PS2_ACT_L2 }, { PS2_ACT_R1, PS2_ACT_R2 }, { PS2_ACT_SQUARE, PS2_ACT_SELECT },
-    };
-    ps2_settings d;
-    memset(&d, 0, sizeof d);
-    ps2_settings_default_bindings(&d, 0, 1);
-    int classic = 1, modern = 1;
-    for (int i = 0; i < 3; i++) {
-        const int a = pairs[i][0], b = pairs[i][1];
-        if (s->pad[a][0] != d.pad[a][0] || s->pad[b][0] != d.pad[b][0]) classic = 0;
-        if (s->pad[a][0] != d.pad[b][0] || s->pad[b][0] != d.pad[a][0]) modern = 0;
+/* A change made while Classic or Modern is on goes into the saved Custom set,
+ * so that set is only replaced on request (copy_to_custom_pad). */
+void ps2_settings_edit_pad(ps2_settings *s) {
+    ps2_settings_set_pad_layout(s, PS2_LAYOUT_CUSTOM);
+}
+
+void ps2_settings_reset_pad(ps2_settings *s) {
+    if (s->pad_layout == PS2_LAYOUT_CUSTOM) {
+        memcpy(s->pad_custom, s->pad, sizeof s->pad);
+        s->pad_layout = PS2_LAYOUT_CLASSIC;
     }
-    if (classic) s->pad_layout = PS2_LAYOUT_CLASSIC;
-    else if (modern) s->pad_layout = PS2_LAYOUT_MODERN;
+    layout_rows(s, s->pad_layout);
+}
+
+void ps2_settings_copy_to_custom_pad(ps2_settings *s) {
+    memcpy(s->pad_custom, s->pad, sizeof s->pad);
+    s->pad_layout = PS2_LAYOUT_CUSTOM;
+}
+
+/* A file that says Classic or Modern but has other rows (hand edited, or
+ * remapped before Custom existed) is Custom: its rows are left as they are. */
+static void detect_pad_layout(ps2_settings *s) {
+    ps2_settings rows;
+    if (s->pad_layout == PS2_LAYOUT_CUSTOM) return;
+    memset(&rows, 0, sizeof rows);
+    for (int layout = PS2_LAYOUT_CLASSIC; layout <= PS2_LAYOUT_MODERN; layout++) {
+        layout_rows(&rows, layout);
+        if (!memcmp(s->pad, rows.pad, sizeof s->pad)) {
+            s->pad_layout = layout;
+            return;
+        }
+    }
+    s->pad_layout = PS2_LAYOUT_CUSTOM;
 }
 
 typedef struct {
@@ -289,11 +323,13 @@ static void sanitize(ps2_settings *s) {
     s->square_latch = s->square_latch != 0;
     s->game_169 = s->game_169 != 0;
     s->movie_fill = s->movie_fill != 0;
-    s->pad_layout = clampi(s->pad_layout, PS2_LAYOUT_CLASSIC, PS2_LAYOUT_MODERN);
+    s->pad_layout = clampi(s->pad_layout, PS2_LAYOUT_CLASSIC, PS2_LAYOUT_CUSTOM);
     for (int a = 0; a < PS2_ACT_COUNT; a++)
         for (int k = 0; k < PS2_BIND_SLOTS; k++) {
             if (s->key[a][k] < 0 || s->key[a][k] >= PS2_KEY_CODES) s->key[a][k] = 0;
             if (s->pad[a][k] < 0 || s->pad[a][k] > 0x1FF) s->pad[a][k] = 0;
+            if (s->pad_custom[a][k] < 0 || s->pad_custom[a][k] > 0x1FF)
+                s->pad_custom[a][k] = 0;
         }
     for (int k = 0; k < PS2_BIND_SLOTS; k++)
         if (s->mouse_look[k] < 0 || s->mouse_look[k] >= PS2_KEY_CODES) s->mouse_look[k] = 0;
@@ -355,14 +391,14 @@ static const cfg_field fields[] = {
     FF("display", "menu_scale", ui_scale, "0.5..3"),
     FI("input", "block_game_input_in_menu", block_input_in_menu, "1 on"),
     FI("input", "square_latch", square_latch, "1: each Square press steps half pressure, full, released"),
+    FI("input", "controller_layout", pad_layout,
+       "0 classic (PS2), 1 modern (L1/L2, R1/R2, Square/Select swapped), 2 custom; change it in the F4 menu"),
     FF("analog", "deadzone", deadzone, "controller sticks, 0..1"),
     FF("analog", "axis_scale", axis_scale, "controller stick sensitivity, 0.01..2"),
     FI("analog", "diagonal_correction", diagonal, "1: stretch the stick's circle to a square"),
     FF("analog", "button_deadzone", button_deadzone, "triggers and sticks bound to buttons, 0..1"),
     FI("display", "game_16_9", game_169, "1 keep the game's own screen option on 16:9; 0 leave it to the game's options menu"),
     FI("display", "cutscene_fill", movie_fill, "1 story cutscenes fill the 16:9 screen (crops about 5% at each side)"),
-    FI("input", "controller_layout", pad_layout,
-       "0 classic (PS2), 1 modern (L1/L2, R1/R2, Square/Select swapped); the bindings below already carry it, so change it in the F4 menu"),
     FI("analog", "invert_left", invert[0], "0 none, 1 left/right, 2 up/down, 3 both"),
     FI("analog", "invert_right", invert[1], "0 none, 1 left/right, 2 up/down, 3 both"),
     FI("mouse", "enabled", mouse_enabled, "1 on"),
@@ -436,13 +472,16 @@ void ps2_settings_load(void) {
         *eq = 0;
         key = trim(p);
         val = trim(eq + 1);
-        if (!strcmp(section, "keyboard") || !strcmp(section, "controller")) {
+        if (!strcmp(section, "keyboard") || !strcmp(section, "controller")
+            || !strcmp(section, "controller_custom")) {
             int act, a = 0, b = 0, *slot;
             for (act = 0; act < PS2_ACT_COUNT; act++)
                 if (!strcmp(key, act_keys[act])) break;
             if (section[0] == 'k')
                 slot = act < PS2_ACT_COUNT ? ps2_cfg.key[act]
                      : !strcmp(key, "mouse_look") ? ps2_cfg.mouse_look : NULL;
+            else if (!strcmp(section, "controller_custom"))
+                slot = act < PS2_ACT_COUNT ? ps2_cfg.pad_custom[act] : NULL;
             else
                 slot = act < PS2_ACT_COUNT ? ps2_cfg.pad[act] : NULL;
             if (!slot || sscanf(val, "%d %d", &a, &b) < 1) continue;
@@ -520,6 +559,16 @@ void ps2_settings_save(void) {
         fprintf(f, "%-26s = %3d %3d    ; %s, %s\n", act_keys[a], ps2_cfg.pad[a][0],
                 ps2_cfg.pad[a][1], ps2_padbind_name(ps2_cfg.pad[a][0]),
                 ps2_padbind_name(ps2_cfg.pad[a][1]));
+    {
+        static const int none[PS2_ACT_COUNT][PS2_BIND_SLOTS];
+        if (memcmp(ps2_cfg.pad_custom, none, sizeof none)) {
+            fprintf(f, "\n[controller_custom]\n; your Custom layout, kept while Classic or Modern is on\n");
+            for (int a = 0; a < PS2_ACT_COUNT; a++)
+                fprintf(f, "%-26s = %3d %3d    ; %s, %s\n", act_keys[a], ps2_cfg.pad_custom[a][0],
+                        ps2_cfg.pad_custom[a][1], ps2_padbind_name(ps2_cfg.pad_custom[a][0]),
+                        ps2_padbind_name(ps2_cfg.pad_custom[a][1]));
+        }
+    }
     if (ps2_cfg.disc_path[0])
         fprintf(f, "\n[paths]\ndisc = %s\n", ps2_cfg.disc_path);
     if (fclose(f) != 0) { ps2_log("settings: write to %s failed", tmp); return; }
