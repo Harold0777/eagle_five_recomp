@@ -1203,6 +1203,10 @@ CURATED = {
     ("display", "widescreen"): ("check", tr("Patch widescreen 16:9")),
     ("display", "hud_layout"): ("combo", tr("HUD no modo widescreen"), [
         (tr("Esticar"), "0"), (tr("Manter 4:3 centralizado"), "1")]),
+    ("input", "controller_layout"): ("combo", tr("Layout dos controles"), [
+        (tr("Clássico (PS2)"), "0"),
+        (tr("Moderno (L1/L2, R1/R2 e □/Select trocados)"), "1"),
+        (tr("Personalizado"), "2")]),
     ("display", "present_mode"): ("combo", tr("Sincronização (VSync)"), [
         (tr("Mailbox (baixa latência)"), "0"), ("VSync (FIFO)", "1"),
         (tr("Imediato (sem VSync)"), "2"), (tr("Adaptativo"), "3")]),

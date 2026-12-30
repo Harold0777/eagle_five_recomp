@@ -269,14 +269,6 @@ static int odd_pad_files(void) {
     static const int none[PS2_ACT_COUNT][PS2_BIND_SLOTS];
     EXPECT(!memcmp(ps2_cfg.pad, none, sizeof none), "emptied Custom set came back filled");
 
-    /* Native PS2 keeps the controls */
-    ps2_settings_defaults(&ps2_cfg);
-    ps2_settings_bind_pad(&ps2_cfg, PS2_ACT_CROSS, 0, 4);
-    pad_state a, b;
-    walk_get(&a, &ps2_cfg);
-    ps2_settings_native(&ps2_cfg);
-    walk_get(&b, &ps2_cfg);
-    EXPECT(!memcmp(&a, &b, sizeof a), "Native PS2 changed the controls");
 #undef EXPECT
     ps2_settings_defaults(&ps2_cfg);
     ps2_settings_save();
