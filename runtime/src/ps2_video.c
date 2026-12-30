@@ -6,6 +6,7 @@
 #include "ps2_vk.h"
 #include "ps2_settings.h"
 #include "ps2_ui.h"
+#include "ps2_screenshot.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -405,6 +406,10 @@ static VkDeviceSize read_capacity;
 static VkDeviceMemory read_mem;
 static void *read_ptr;
 static u32 read_w, read_h, read_slot;
+/* F12: the event loop sets shot_wanted; draw_and_present takes it into
+ * shot_take for a field it shows, copies the window, and saves it. */
+static int shot_wanted, shot_take;
+#define SWAP_BUF_BYTES ((VkDeviceSize)4096 * 4096 * 4)
 static VkBuffer swap_buf;
 static VkDeviceMemory swap_mem;
 static void *swap_ptr;
@@ -2124,7 +2129,7 @@ static int vk_init(void) {
                        VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
                        | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
                        &depth_buf, &depth_mem, &depth_ptr) != 0) return -1;
-    if (make_buffer((VkDeviceSize)4096 * 4096 * 4,
+    if (make_buffer(SWAP_BUF_BYTES,
                     VK_BUFFER_USAGE_TRANSFER_DST_BIT,
                     VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
                     | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT,
@@ -4274,7 +4279,8 @@ static void present_frame(VkCommandBuffer cmd, u32 image_index) {
     ps2_ui_draw(cmd);
     pfn_vkCmdEndRendering(cmd);
 
-    if (swap_buf && getenv("PS2_DUMP_SWAP")) {
+    if (swap_buf && (getenv("PS2_DUMP_SWAP") || shot_take)
+        && (VkDeviceSize)swap_extent.width * swap_extent.height * 4u <= SWAP_BUF_BYTES) {
         VkBufferImageCopy sr;
         barrier(cmd, swap_images[image_index], VK_IMAGE_ASPECT_COLOR_BIT,
                 VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
@@ -4419,6 +4425,7 @@ static void draw_and_present(void) {
     bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
     vkResetCommandBuffer(fr->cmd, 0);
     if (show && !present_blank) ov_prepare(); else ov_show = 0;
+    shot_take = show && __atomic_exchange_n(&shot_wanted, 0, __ATOMIC_ACQ_REL);
     vkBeginCommandBuffer(fr->cmd, &bi);
     if (fr->timing_queries) {
         vkCmdResetQueryPool(fr->cmd, fr->timing_queries, 0, 3);
@@ -4462,7 +4469,9 @@ static void draw_and_present(void) {
     if (timing) { u64 now=vk_mono_ns(); times[VS_PRESENT]=now-mark; }
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) swap_dirty = 1;
     stat_frames++;
+    if (shot_take) save_screenshot(fr);
 finished:
+    shot_take = 0;
     if (timing) {
         times[VS_TOTAL] = vk_mono_ns() - begin;
         renderer_speed_sample(times, submitted);
@@ -5038,6 +5047,8 @@ static void pump_events(void) {
                 printf("[F10] censuses %s\n", ps2_diag_armed ? "ON" : "off");
                 fflush(stdout);
             }
+            if (e.key.key == SDLK_F12 && !e.key.repeat)
+                __atomic_store_n(&shot_wanted, 1, __ATOMIC_RELEASE);
             if (e.key.key == SDLK_F11
                 || (e.key.key == SDLK_RETURN && (e.key.mod & SDL_KMOD_ALT))) {
                 ps2_cfg.window_mode = want_fullscreen ? PS2_WIN_WINDOWED
@@ -5167,6 +5178,7 @@ static void *renderer_main(void *arg) {
     if (dev) vkDeviceWaitIdle(dev);
     pipe_cache_save(1);
     ps2_ui_shutdown();
+    ps2_screenshot_finish();
     pthread_mutex_unlock(&gpu_lock);
     return NULL;
 }
@@ -6050,6 +6062,19 @@ void ps2_video_report(void) {
     if (stat_dropped)
         ps2_log("vk: %llu fields dropped (replaced by a newer one before the "
                 "renderer took them)", (unsigned long long)stat_dropped);
+}
+
+static void save_screenshot(vk_frame *fr) {
+    int bgra = swap_format == VK_FORMAT_B8G8R8A8_UNORM
+               || swap_format == VK_FORMAT_B8G8R8A8_SRGB;
+    if (!bgra && swap_format != VK_FORMAT_R8G8B8A8_UNORM
+        && swap_format != VK_FORMAT_R8G8B8A8_SRGB)
+        ps2_log("screenshot: window format %d is not supported; not saved", (int)swap_format);
+    else if ((VkDeviceSize)swap_extent.width * swap_extent.height * 4u > SWAP_BUF_BYTES)
+        ps2_log("screenshot: window larger than 4096x4096 pixels; not saved");
+    /* one short wait for this field's copy; the file is written elsewhere */
+    else if (vkWaitForFences(dev, 1, &fr->fence, VK_TRUE, VK_WAIT_NS) == VK_SUCCESS)
+        ps2_screenshot_save((const u8 *)swap_ptr, swap_w, swap_h, bgra);
 }
 
 static int write_ppm(const char *path, const u8 *px, u32 ox, u32 oy,
