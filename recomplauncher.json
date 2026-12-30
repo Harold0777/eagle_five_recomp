@@ -532,6 +532,35 @@
       }
     },
     {
+      "id": "controller_layout",
+      "label": "Controller Layout",
+      "in": "settings",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Classic (PS2)",
+          "set": {
+            "input.controller_layout": "0"
+          }
+        },
+        {
+          "label": "Modern",
+          "set": {
+            "input.controller_layout": "1"
+          }
+        },
+        {
+          "label": "Custom",
+          "set": {
+            "input.controller_layout": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "input.controller_layout": "0"
+      }
+    },
+    {
       "id": "square_latch",
       "label": "Square Radar Latch",
       "in": "settings",
