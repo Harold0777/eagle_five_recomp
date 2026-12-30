@@ -4679,6 +4679,11 @@ static void poll_input(void) {
         }
     }
     if (mouse_captured) mouse_input(keys, value);
+    if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_LEFT_STICK)
+        && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_RIGHT_STICK)) {
+        pad[PS2_ACT_L3] = pad[PS2_ACT_R3] = 0.0f;
+        value[PS2_ACT_L3] = value[PS2_ACT_R3] = 0.0f;
+    }
     for (int act = 0; act < PS2_ACT_BUTTONS; act++) {
         float v = fmaxf(value[act], pad[act]);
         unsigned char *p = act == PS2_ACT_L1 ? &st.l1 : act == PS2_ACT_R1 ? &st.r1
