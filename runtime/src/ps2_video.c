@@ -1204,42 +1204,42 @@ static int create_swapchain(void) {
     if (swap_extent.width == 0 || swap_extent.height == 0) return 1;
 
     {
-        VkResult r = vkGetPhysicalDeviceSurfaceFormatsKHR(phys, surface, &nf, fmts);
+        VkSurfaceFormatKHR *all = NULL;
+        const VkSurfaceFormatKHR *list = fmts;
+        u32 total = 0;
+        VkResult r = vkGetPhysicalDeviceSurfaceFormatsKHR(phys, surface, &total, NULL);
+        if (r == VK_SUCCESS && total > nf) {
+            all = (VkSurfaceFormatKHR *)malloc((size_t)total * sizeof(*all));
+            if (all) { nf = total; list = all; }
+        }
+        r = vkGetPhysicalDeviceSurfaceFormatsKHR(phys, surface, &nf, (VkSurfaceFormatKHR *)list);
         if (r != VK_SUCCESS && r != VK_INCOMPLETE) {
+            free(all);
             ps2_log("vk: vkGetPhysicalDeviceSurfaceFormatsKHR failed (%d)", (int)r);
             return -1;
         }
-        {   const VkSurfaceFormatKHR *list = all ? all : fmts;
-            swap_format = VK_FORMAT_UNDEFINED;
-            swap_colorspace = list[0].colorSpace;
-            for (u32 i = 0; i < nf; i++) {
-                if (list[i].colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) continue;
-                if (swap_format == VK_FORMAT_UNDEFINED) {
-                    swap_format = list[i].format;
-                    swap_colorspace = list[i].colorSpace;
-                }
-                if (list[i].format == VK_FORMAT_B8G8R8A8_UNORM) {
-                    swap_format = list[i].format;
-                    swap_colorspace = list[i].colorSpace;
-                    break;
-                }
-            }
+        if (nf == 0) { free(all); return -1; }
+        swap_format = VK_FORMAT_UNDEFINED;
+        swap_colorspace = list[0].colorSpace;
+        for (u32 i = 0; i < nf; i++) {
+            if (list[i].colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) continue;
             if (swap_format == VK_FORMAT_UNDEFINED) {
-                swap_format = list[0].format;
-                swap_colorspace = list[0].colorSpace;
+                swap_format = list[i].format;
+                swap_colorspace = list[i].colorSpace;
             }
+            if (list[i].format == VK_FORMAT_B8G8R8A8_UNORM) {
+                swap_format = list[i].format;
+                swap_colorspace = list[i].colorSpace;
+                break;
+            }
+        }
+        if (swap_format == VK_FORMAT_UNDEFINED) {
+            swap_format = list[0].format;
+            swap_colorspace = list[0].colorSpace;
         }
         if (total > 64u) ps2_log("vk: the surface lists %u formats", total);
         free(all);
     }
-    if (nf == 0) return -1;
-    swap_format = VK_FORMAT_UNDEFINED;
-    for (u32 i = 0; i < nf; i++) {
-        if (fmts[i].colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) continue;
-        if (swap_format == VK_FORMAT_UNDEFINED) swap_format = fmts[i].format;
-        if (fmts[i].format == VK_FORMAT_B8G8R8A8_UNORM) { swap_format = fmts[i].format; break; }
-    }
-    if (swap_format == VK_FORMAT_UNDEFINED) swap_format = fmts[0].format;
 
     memset(&ci, 0, sizeof(ci));
     ci.sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR;
@@ -1637,6 +1637,8 @@ static int dev_has_ext(const VkExtensionProperties *exts, u32 n, const char *nam
         if (!strcmp(exts[i].extensionName, name)) return 1;
     return 0;
 }
+
+static int vk_no_present(void) { return 0; }
 
 static int vk_init(void) {
     VkApplicationInfo app;
@@ -4374,6 +4376,8 @@ static void gpu_speed_collect(vk_frame *fr) {
 }
 
 static int field_skip_present;
+
+static void save_screenshot(vk_frame *fr);
 
 static void draw_and_present(void) {
     vk_frame *fr = &frames[frame_index];

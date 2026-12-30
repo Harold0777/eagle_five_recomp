@@ -1370,11 +1370,8 @@ void ps2_ui_draw(VkCommandBuffer cmd) {
     ImGui::NewFrame();
     if (ps2_cfg.show_fps) draw_fps();
     if (square) draw_square();
+    if (g_start_note > 0.0f && !g_setup_mode) draw_start_note();
     if (g_visible && !g_setup_mode) {
-
-    if (g_start_note > 0.0f) draw_start_note();
-    if (g_visible) {
-
         draw_menu();
         draw_capture_popup();
     }
