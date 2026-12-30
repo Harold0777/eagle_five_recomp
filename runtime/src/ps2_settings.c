@@ -259,6 +259,7 @@ static void sanitize(ps2_settings *s) {
     s->mouse_invert_y = s->mouse_invert_y != 0;
     s->mouse_sens = clampf(s->mouse_sens, 0.1f, 3.0f);
     s->mouse_look_sens = clampf(s->mouse_look_sens, 0.1f, 3.0f);
+    s->audio_output = clampi(s->audio_output, 0, 1);
 }
 
 typedef struct {
@@ -313,6 +314,8 @@ static const cfg_field fields[] = {
     FI("mouse", "invert_y", mouse_invert_y, "0 mouse up = nose down, 1 mouse up = nose up"),
     FF("mouse", "sensitivity", mouse_sens, "0.1..3; at 1, 3000 counts a second fly all the way"),
     FF("mouse", "look_sensitivity", mouse_look_sens, "0.1..3; at 1, each count turns the view 0.1 degree"),
+    FI("audio", "output", audio_output,
+       "0 stereo, 1 5.1 surround upmixed from the stereo mix (only when the sound device has 6 or more channels)"),
 };
 
 void ps2_settings_disable_file(void) {
@@ -480,9 +483,38 @@ static const u32 ws_addr[2]  = { 0x00440828u, 0x0044082Cu };
 static const u32 ws_orig[2]  = { 0x440315C2u, 0x441013D7u };
 static const u32 ws_patch[2] = { 0x43D638F3u, 0x43EB7385u };
 
+/* The game's own Sound option: a byte of the block its options pointer names,
+ * 0 monaural, 1 stereo, 2 surround.  While 5.1 is selected here it is held at
+ * surround; turning 5.1 off puts the earlier choice back. */
+#define AC5_OPTIONS_PTR  0x004432ACu
+#define AC5_SOUND_OFFSET 0x11u
+static void follow_sound_option(void) {
+    static int held;
+    static u8 before = 1;
+    u32 block = ps2_r32(AC5_OPTIONS_PTR);
+    if (block < 0x00100000u || block >= 0x02000000u - AC5_SOUND_OFFSET) return;
+    u8 cur = ps2_r8(block + AC5_SOUND_OFFSET);
+    if (cur > 2u) return;
+    if (ps2_cfg.audio_output == 1) {
+        if (!held) before = cur;
+        held = 1;
+        if (cur != 2u) {
+            ps2_w8(block + AC5_SOUND_OFFSET, 2u);
+            ps2_log("settings: the game's Sound option set to Surround");
+        }
+    } else if (held) {
+        held = 0;
+        if (cur == 2u && before != 2u) {
+            ps2_w8(block + AC5_SOUND_OFFSET, before);
+            ps2_log("settings: the game's Sound option put back");
+        }
+    }
+}
+
 void ps2_settings_apply_game_patches(void) {
     static int logged = -1;
     if (!ps2_ram) return;
+    follow_sound_option();
     for (int i = 0; i < 2; i++) {
         u32 cur = ps2_r32(ws_addr[i]);
         if (ps2_cfg.widescreen) {

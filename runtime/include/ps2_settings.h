@@ -77,6 +77,7 @@ typedef struct ps2_settings {
     float mouse_sens, mouse_look_sens;
     int   mouse_look[PS2_BIND_SLOTS];
     char  disc_path[512];
+    int   audio_output;  /* 0 stereo, 1 5.1 upmix when the device has 6+ channels */
 } ps2_settings;
 
 extern ps2_settings ps2_cfg;
@@ -105,6 +106,8 @@ void ps2_settings_apply_game_patches(void);
 /* Stick bytes either side of 128 the game reads as centre.  The game sets 64,
  * ignoring half of each axis; this keeps only enough to hide a resting stick. */
 #define PS2_PAD_GAME_CENTRE 2
+
+const char *ps2_audio_output_status(void);   /* ps2_audio.c */
 
 float ps2_pad_axis_value(int raw, int positive);
 void  ps2_pad_stick(float deadzone, float axis_scale, int diagonal, int invert, const float pad[4],

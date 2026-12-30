@@ -962,6 +962,19 @@ const ImGuiWindowFlags OVERLAY = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlag
                                | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing
                                | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoMove;
 
+void tab_audio() {
+    ImGui::SeparatorText("Output");
+    static const char *const OUTPUTS[] = { "Stereo", "5.1 surround (upmix)" };
+    if (ImGui::Combo("Speakers", &ps2_cfg.audio_output, OUTPUTS, 2)) changed(0);
+    help("The game mixes its sound in stereo. 5.1 surround spreads that mix over five speakers "
+         "and a subwoofer: sound the game puts in the middle comes from the centre speaker, sound "
+         "it sends out of phase from the rear speakers, and echo and other wide sound from the "
+         "front and rear pairs together. It needs your system set up for 5.1 or 7.1 speakers; with "
+         "stereo speakers or headphones the sound stays stereo. Adds about 21 ms of delay. "
+         "Changes at once.");
+    ImGui::TextDisabled("Now: %s", ps2_audio_output_status());
+}
+
 void draw_fps() {
     ImGuiIO &io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(10.0f * g_dpi, 10.0f * g_dpi), ImGuiCond_Always);
@@ -1016,13 +1029,13 @@ void draw_menu() {
         if (ImGui::BeginTabBar("tabs")) {
             static const char *const TABS[] = {
                 "Quick", "Display", "Rendering", "Post-processing",
-                "Keyboard & mouse", "Controller", "Analog & dead zones",
+                "Keyboard & mouse", "Controller", "Analog & dead zones", "Audio",
             };
             static void (*const PAGES[])() = {
                 tab_quick, tab_display, tab_rendering, tab_post,
-                tab_keyboard, tab_controller, tab_analog,
+                tab_keyboard, tab_controller, tab_analog, tab_audio,
             };
-            for (int i = 0; i < 7; i++) {
+            for (int i = 0; i < 8; i++) {
                 ImGuiTabItemFlags f = g_want_tab == i ? ImGuiTabItemFlags_SetSelected : 0;
                 if (ImGui::BeginTabItem(TABS[i], nullptr, f)) {
                     if (ImGui::BeginChild("page", ImVec2(0.0f, -footer))) PAGES[i]();
