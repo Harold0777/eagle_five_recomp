@@ -102,10 +102,11 @@ const char *ps2_padbind_name(int code);
 
 void ps2_settings_apply_game_patches(void);
 
-#define PS2_PAD_GAME_DEADZONE 0.5f
+/* Stick bytes either side of 128 the game reads as centre.  The game sets 64,
+ * ignoring half of each axis; this keeps only enough to hide a resting stick. */
+#define PS2_PAD_GAME_CENTRE 2
 
 float ps2_pad_axis_value(int raw, int positive);
-float ps2_pad_past_deadzone(float f);
 void  ps2_pad_stick(float deadzone, float axis_scale, int diagonal, int invert, const float pad[4],
                     const float other[4], unsigned char *x, unsigned char *y);
 int   ps2_pad_trigger(float button_deadzone, float value, unsigned char *pressure);
