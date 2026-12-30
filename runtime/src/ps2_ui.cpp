@@ -971,6 +971,8 @@ void draw_fps() {
     ImGui::End();
 }
 
+Uint64 g_mouse_used;
+
 void draw_square() {
     ImGuiIO &io = ImGui::GetIO();
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 10.0f * g_dpi, 10.0f * g_dpi),
@@ -1253,6 +1255,12 @@ void ps2_ui_shutdown(void) {
 
 int ps2_ui_visible(void) { return g_init && g_visible; }
 
+/* The pointer goes away after 2 seconds without the mouse, unless the menu is up. */
+void ps2_ui_cursor_idle(void) {
+    if (!g_init || g_visible || !SDL_CursorVisible()) return;
+    if (SDL_GetTicks() - g_mouse_used >= 2000) SDL_HideCursor();
+}
+
 void ps2_ui_set_visible(int on) {
     if (!g_init || (on != 0) == g_visible) return;
     g_visible = on != 0;
@@ -1268,6 +1276,11 @@ int ps2_ui_blocks_game_input(void) {
 int ps2_ui_event(const SDL_Event *e) {
     if (e && e->type == SDL_EVENT_QUIT) g_setup_quit = 1;
     if (!g_init) return 0;
+    if (e->type == SDL_EVENT_MOUSE_MOTION || e->type == SDL_EVENT_MOUSE_BUTTON_DOWN
+        || e->type == SDL_EVENT_MOUSE_WHEEL) {
+        g_mouse_used = SDL_GetTicks();
+        if (!SDL_CursorVisible()) SDL_ShowCursor();
+    }
     if (g_setup_mode && e->type == SDL_EVENT_KEY_DOWN &&
         (e->key.key == SDLK_F4 || e->key.key == SDLK_ESCAPE)) return 1;
     if (e->type == SDL_EVENT_KEY_DOWN && e->key.key == SDLK_F4 && !e->key.repeat) {
