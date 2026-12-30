@@ -33,6 +33,21 @@ find_package(Vulkan REQUIRED)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(SDL3 REQUIRED sdl3)
 
+include(CheckCSourceCompiles)
+include(CMakePushCheckState)
+cmake_push_check_state(RESET)
+set(CMAKE_REQUIRED_INCLUDES ${SDL3_INCLUDE_DIRS})
+set(CMAKE_REQUIRED_LINK_DIRECTORIES ${SDL3_LIBRARY_DIRS})
+set(CMAKE_REQUIRED_LIBRARIES ${SDL3_LIBRARIES})
+check_c_source_compiles("
+#include <SDL3/SDL.h>
+int main(void) { SDL_Surface *s = 0; const char f[1] = {0}; return SDL_SavePNG(s, f) ? 0 : 1; }
+" HAVE_SDL_SAVEPNG)
+cmake_pop_check_state()
+if(HAVE_SDL_SAVEPNG)
+  add_compile_definitions(HAVE_SDL_SAVEPNG=1)
+endif()
+
 option(PS2_RUNTIME_ONLY "build only gsreplay (no generated code needed, for CI)" OFF)
 
 set(PS2_GENERATED_DIR "generated" CACHE STRING

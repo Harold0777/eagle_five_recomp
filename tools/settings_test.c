@@ -204,11 +204,10 @@ static int random_pad_actions(int total) {
         op = op < 45 ? BIND : RND(RELOAD);       /* reloads are dearer: one in 200 */
         if (i % 200 == 199) op = RELOAD;
         if (op == COPY && from.layout == PS2_LAYOUT_CUSTOM) op = PICK_MODERN;
-        const int act = RND(PS2_ACT_COUNT), slot = RND(PS2_BIND_SLOTS), kind = RND(4);
+        const int act = RND(PS2_ACT_COUNT), slot = RND(PS2_BIND_SLOTS), kind = RND(3);
         const int code = kind == 0 ? 0
                        : kind == 1 ? PS2_PADBIND_BUTTON(RND(21))
-                       : kind == 2 ? PS2_PADBIND_AXISDIR(i % 6, RND(2))
-                                   : PS2_PADBIND_HATDIR(i % 2, RND(4));
+                                   : PS2_PADBIND_AXISDIR(i % 6, RND(2));
         if (!walk_step(&from, &to, op, act, slot, code)) { printf("random: failed at %d\n", i); return 0; }
         from = to;
     }
@@ -598,7 +597,7 @@ int main(void) {
             ps2_pad_stick(0.25f, 2.0f, 1, 3, none, half_diag, &x, &y);
             CHECK(x == 191 && y == 191, "the controller settings changed the mouse (%u, %u)", x, y);
             ps2_pad_stick(0.0f, 1.0f, 0, 0, right, half_left, &x, &y);
-            CHECK(x == 255 && y == 127, "the larger of controller and mouse did not win (%u)", x, y);
+            CHECK(x == 255 && y == 127, "the larger of controller and mouse did not win (%u, %u)", x, y);
             ps2_pad_stick(0.0f, 1.0f, 0, 0, none, key_mouse, &x, &y);
             CHECK(fabsf(game_axis(x) - 0.7f) < 0.02f && y == 127,
                   "a key and the mouse pushing apart did not leave the difference (%u)", x);

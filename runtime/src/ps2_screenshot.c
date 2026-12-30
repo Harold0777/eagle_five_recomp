@@ -8,6 +8,14 @@
 #include <string.h>
 #include <time.h>
 
+#ifdef HAVE_SDL_SAVEPNG
+#define SHOT_EXT  "png"
+#define SHOT_SAVE SDL_SavePNG
+#else
+#define SHOT_EXT  "bmp"
+#define SHOT_SAVE SDL_SaveBMP
+#endif
+
 typedef struct {
     u8 *pixels;
     u32 w, h;
@@ -34,7 +42,7 @@ static int SDLCALL shot_write(void *arg) {
     SDL_Surface *s = SDL_CreateSurfaceFrom((int)j->w, (int)j->h, j->format,
                                            j->pixels, (int)j->w * 4);
     snprintf(part, sizeof part, "%s.part", j->path);
-    if (s && SDL_SavePNG(s, part) && SDL_RenamePath(part, j->path))
+    if (s && SHOT_SAVE(s, part) && SDL_RenamePath(part, j->path))
         ps2_log("screenshot: saved %s (%ux%u)", j->path, j->w, j->h);
     else
         ps2_log("screenshot: could not write %s: %s", j->path, SDL_GetError());
@@ -70,8 +78,8 @@ void ps2_screenshot_save(const u8 *px, u32 w, u32 h, int bgra) {
     again = strcmp(stamp, last) ? 1u : again + 1u;
     snprintf(last, sizeof last, "%s", stamp);
     for (;; again++) {
-        if (again == 1u) snprintf(j->path, sizeof j->path, "%s/ac5_%s.png", dir, stamp);
-        else snprintf(j->path, sizeof j->path, "%s/ac5_%s_%u.png", dir, stamp, again);
+        if (again == 1u) snprintf(j->path, sizeof j->path, "%s/ac5_%s." SHOT_EXT, dir, stamp);
+        else snprintf(j->path, sizeof j->path, "%s/ac5_%s_%u." SHOT_EXT, dir, stamp, again);
         if (!SDL_GetPathInfo(j->path, NULL)) break;
     }
     SDL_AddAtomicInt(&writing, 1);
