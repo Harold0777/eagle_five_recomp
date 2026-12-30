@@ -35,6 +35,20 @@ on Linux systems:
   preset management, keyboard and gamepad mapping editor (live gamepad capture through
   SDL3), save backup/restore, integrated console, and automatic localization (English by
   default, plus Portuguese, Spanish, and French based on system locale or `AC5_LAUNCHER_LANG`).
+- **Update checker** — silently checks GitHub Releases in the background on startup (6h
+  cache, `AC5_SKIP_UPDATE_CHECK=1` to disable) and shows a clickable banner when a newer
+  version is available.
+- **Built-in ISO selector & C image builder** — `ac5` validates your ISO and builds
+  `ps2_image.bin` natively in C on first run, so playing the AppImage requires no Python,
+  Qt, or external extraction tools.
+- **Steam Deck preset & launcher fallback** — standalone Steam Deck profile (1280x800
+  borderless, 2x internal resolution, 8x anisotropy, sharp bilinear, FXAA on, 16:9
+  widescreen with 4:3 HUD, VSync FIFO, 60 FPS cap) in both the in-game `F4` menu and the
+  Qt launcher. When Python or Qt6 is unavailable, the AppImage offers to launch directly
+  into the built-in ISO selector.
+- **RecompLauncher support** — ships an embedded `recomplauncher.json` manifest inside
+  the AppImage, respects `RECOMPLAUNCHER_DATA`, and skips the Python launcher when invoked
+  with `--disc` or `RECOMPLAUNCHER_DATA`.
 
 ---
 
@@ -48,15 +62,23 @@ on Linux systems:
 | **OS** | Linux (X11 or Wayland) | — |
 | **Game** | Ace Combat 5 (USA) `SLUS_208.51` | — |
 
-Build dependencies:
+Runtime dependencies (pre-built AppImage):
+
+- A Vulkan 1.2+ driver (the system `libvulkan` is used)
+- Your own legally dumped Ace Combat 5 (USA, `SLUS_208.51`) ISO
+- *Optional:* Python 3 + `PySide6` (or `PyQt6`) only if you want the full graphical Qt
+  launcher; without them, the AppImage launches directly into the built-in ISO selector
+  and in-game `F4` settings menu
+
+Build dependencies (compiling from source):
 
 - CMake 3.20+
 - GCC 15+ or Clang 13+ (needs `[[gnu::musttail]]` for correct codegen)
 - SDL3
 - Vulkan SDK (for `glslc`)
-- Python 3.10+ (for the recompiler and launcher)
-- PySide6 (for the launcher)
-- `bsdtar` (libarchive) or `7z` (p7zip), to extract the game executable from the ISO
+- Python 3.10+ (for the recompiler and optional Qt launcher)
+- PySide6 (optional, for the Qt launcher)
+- `bsdtar` (libarchive) or `7z` (p7zip), to extract `SLUS_208.51` before recompiling
 
 On Arch / CachyOS:
 
@@ -253,18 +275,36 @@ chmod +x EagleFive-x86_64.AppImage
 ./EagleFive-x86_64.AppImage
 ```
 
-Pick your ISO in the launcher and press play. On the first run the launcher extracts the game executable from the ISO and creates `ps2_image.bin` in `~/.local/share/eagle_five/generated/`. Saves and settings also live in `~/.local/share/eagle_five/`.
+- **With Python 3 + PySide6/PyQt6 installed:** opens the EAGLE FIVE graphical launcher.
+  Pick your ISO and click Launch.
+- **Without Python or Qt6 (e.g. Steam Deck / SteamOS):** shows which optional launcher
+  components are missing and offers to start directly into the built-in in-game ISO
+  selector — no Python installation required.
+- **Direct CLI launch:** pass `--disc /path/to/AC5.iso` to skip the launcher and start
+  immediately.
 
-Requirements: `python3` with PySide6 or PyQt (the launcher uses Qt and the AppImage does not bundle Python) and a Vulkan driver. The system `libvulkan` is used, not a bundled one.
+On the first run, `ac5` validates the ISO and builds `ps2_image.bin` automatically in
+`~/.local/share/eagle_five/` (or `$RECOMPLAUNCHER_DATA` when launched via RecompLauncher),
+alongside saves and `ac5_settings.ini`. Press `F4` in-game to open settings and apply the
+**Steam Deck** preset if needed.
+
+Only a system Vulkan 1.2+ driver is required; the AppImage bundles SDL3 and uses the host
+`libvulkan`.
+
+### RecompLauncher
+
+The AppImage embeds `recomplauncher.json` at the archive root with disc verification
+(`SLUS_208.51` + Redump CRC32), `{data}/ac5_settings.ini` mapping, and direct launch via
+`--disc`. When started by RecompLauncher, the AppImage automatically stores data in
+`$RECOMPLAUNCHER_DATA` and bypasses the Qt launcher.
 
 ### Running the tarball
 
-The tarball does not include `ps2_image.bin`. Create it once from your ISO with the helper script in this repository, then run `ac5` from the extracted folder:
+Extract the tarball and run `ac5` directly — it builds `ps2_image.bin` on first launch
+(either from `--disc` or via the built-in ISO selector):
 
 ```bash
-git clone https://github.com/Harold0777/eagle_five_recomp
-python3 eagle_five_recomp/tools/make_image.py /path/to/AC5.iso generated
-./ac5 --data generated --disc /path/to/AC5.iso
+./ac5 --data data --disc /path/to/AC5.iso
 ```
 
 ### ARM64 (experimental)

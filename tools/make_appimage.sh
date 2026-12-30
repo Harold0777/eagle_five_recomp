@@ -202,7 +202,7 @@ import json, sys
 src, dst, prog = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(src, encoding="utf-8") as f:
     data = json.load(f)
-data.setdefault("start", {})["program"] = prog
+data.setdefault("start", {})["program"] = [prog]
 with open(dst, "w", encoding="utf-8") as f:
     json.dump(data, f, indent=2)
     f.write("\n")

@@ -14,7 +14,11 @@ import re
 import shlex
 import shutil
 import subprocess
+import queue
 import sys
+import threading
+import time
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -725,6 +729,16 @@ TRANSLATIONS = {
         "es": "Uso: ac5_launcher.py --selftest ruta/al/juego.iso",
         "fr": "Utilisation : ac5_launcher.py --selftest chemin/vers/jeu.iso",
     },
+    "Atualização disponível: %s  ↗": {
+        "en": "Update available: %s  ↗",
+        "es": "Actualización disponible: %s  ↗",
+        "fr": "Mise à jour disponible : %s  ↗",
+    },
+    "Abrir a página da release no navegador": {
+        "en": "Open the release page in your browser",
+        "es": "Abrir la página de la versión en el navegador",
+        "fr": "Ouvrir la page de la version dans le navigateur",
+    },
 }
 
 
@@ -733,6 +747,97 @@ def tr(text):
         return text
     entry = TRANSLATIONS.get(text)
     return entry.get(LANG, entry.get("en", text)) if entry else text
+
+
+LAUNCHER_VERSION = "0.5.0"
+GITHUB_REPO = "Harold0777/eagle_five_recomp"
+RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+RELEASES_URL_PREFIX = f"https://github.com/{GITHUB_REPO}/"
+UPDATE_CACHE_FILE = os.path.join(LAUNCHER_CFG_DIR, "update_check.json")
+UPDATE_CHECK_TTL = 6 * 3600       # 6h entre consultas reais
+UPDATE_ERROR_RETRY = 30 * 60      # 30min após erro/offline/403/429
+
+
+def _parse_version(tag):
+    s = str(tag or "").strip()
+    if s.lower().startswith("v"):
+        s = s[1:]
+    m = re.match(r"^(\d+(?:\.\d+)*)", s)
+    if not m:
+        return ()
+    return tuple(int(p) for p in m.group(1).split("."))
+
+
+def _is_newer_version(tag, current=LAUNCHER_VERSION):
+    a, b = _parse_version(tag), _parse_version(current)
+    if not a or not b:
+        return False
+    n = max(len(a), len(b))
+    a += (0,) * (n - len(a))
+    b += (0,) * (n - len(b))
+    return a > b
+
+
+def _load_update_cache():
+    try:
+        with open(UPDATE_CACHE_FILE, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict):
+            return data
+    except Exception:
+        pass
+    return {}
+
+
+def _save_update_cache(data):
+    try:
+        os.makedirs(LAUNCHER_CFG_DIR, exist_ok=True)
+        tmp = UPDATE_CACHE_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh)
+        os.replace(tmp, UPDATE_CACHE_FILE)
+    except Exception:
+        pass
+
+
+def check_for_update(force=False, timeout=5.0):
+    now = time.time()
+    cache = _load_update_cache()
+    checked_at = float(cache.get("checked_at") or 0)
+    cached_tag = str(cache.get("tag") or "").strip()
+    cached_url = str(cache.get("url") or "").strip()
+    if not cached_url.startswith(RELEASES_URL_PREFIX):
+        cached_url = ""
+
+    if not force and checked_at and 0 <= (now - checked_at) < UPDATE_CHECK_TTL:
+        if cached_tag and cached_url and _is_newer_version(cached_tag):
+            return (cached_tag, cached_url)
+        return None
+
+    req = urllib.request.Request(
+        RELEASES_API_URL,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": f"EagleFiveLauncher/{LAUNCHER_VERSION}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        tag = str(data.get("tag_name") or "").strip()
+        url = str(data.get("html_url") or "").strip()
+        if not url.startswith(RELEASES_URL_PREFIX):
+            url = f"https://github.com/{GITHUB_REPO}/releases/latest"
+        _save_update_cache({"checked_at": now, "tag": tag, "url": url})
+        if tag and _is_newer_version(tag):
+            return (tag, url)
+        return None
+    except Exception:
+        retry_ts = now - UPDATE_CHECK_TTL + UPDATE_ERROR_RETRY
+        _save_update_cache({"checked_at": retry_ts, "tag": cached_tag, "url": cached_url})
+        if cached_tag and cached_url and _is_newer_version(cached_tag):
+            return (cached_tag, cached_url)
+        return None
 
 IS_WIN = sys.platform.startswith("win")
 IS_MAC = sys.platform == "darwin"
@@ -2137,6 +2242,7 @@ class Launcher(W.QMainWindow):
         self.build_settings()
         self.refresh_cmd()
         self.check_iso()
+        self._start_update_check()
 
     # ---------------- utilitários ----------------
     def notify(self, text):
@@ -2151,6 +2257,43 @@ class Launcher(W.QMainWindow):
         save_cfg({"iso": self.iso.text().strip(), "exe": str(self.exe()),
                   "mango": self.mango.isChecked(), "watchdog_off": self.wd.isChecked(),
                   "driver": self.drv.currentText(), "data": self.data.text().strip()})
+
+    def _open_update_url(self):
+        if self.update_url:
+            QtGui.QDesktopServices.openUrl(QtCore.QUrl(self.update_url))
+
+    def _start_update_check(self):
+        if os.environ.get("AC5_SKIP_UPDATE_CHECK", "").strip().lower() in ("1", "true", "yes"):
+            return
+        self._update_q = queue.Queue(maxsize=1)
+
+        def _worker(q):
+            try:
+                res = check_for_update()
+            except Exception:
+                res = None
+            try:
+                q.put_nowait(res)
+            except Exception:
+                pass
+
+        self._update_timer = QtCore.QTimer(self)
+        self._update_timer.setInterval(250)
+        self._update_timer.timeout.connect(self._poll_update_check)
+        threading.Thread(target=_worker, args=(self._update_q,), daemon=True).start()
+        self._update_timer.start()
+
+    def _poll_update_check(self):
+        try:
+            res = self._update_q.get_nowait()
+        except queue.Empty:
+            return
+        self._update_timer.stop()
+        if res:
+            tag, url = res
+            self.update_url = url
+            self.update_btn.setText(tr("Atualização disponível: %s  ↗") % tag)
+            self.update_btn.setVisible(True)
 
     # ---------------- páginas ----------------
 
@@ -2180,7 +2323,20 @@ class Launcher(W.QMainWindow):
                 _sel = _i
         self.lang_combo.setCurrentIndex(_sel)
         self.lang_combo.currentIndexChanged.connect(lambda _i: self._switch_lang())
+        self.update_url = ""
+        self.update_btn = W.QPushButton("")
+        self.update_btn.setVisible(False)
+        self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.update_btn.setToolTip(tr("Abrir a página da release no navegador"))
+        self.update_btn.setStyleSheet(
+            "QPushButton { background: rgba(70, 170, 255, 0.16);"
+            " color: #bfe4ff; border: 1px solid rgba(70, 170, 255, 0.55);"
+            " border-radius: 4px; padding: 5px 12px; font-weight: 600; }"
+            "QPushButton:hover { background: rgba(70, 170, 255, 0.28); }"
+        )
+        self.update_btn.clicked.connect(self._open_update_url)
         _lang_row = W.QHBoxLayout()
+        _lang_row.addWidget(self.update_btn)
         _lang_row.addStretch(1)
         _lang_row.addWidget(self.lang_combo)
         v.addLayout(_lang_row)

@@ -5,10 +5,30 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Ace Combat 5 PS2 Disc Image",
+      "role": "game",
+      "label": "Ace Combat 5: The Unsung War (USA, SLUS_208.51)",
+      "help": "Select your legally dumped USA PS2 ISO image (SLUS_208.51).",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
       "check": {
-        "iso9660": "SLUS_208.51"
-      }
+        "iso9660": "SLUS_208.51",
+        "ids": [
+          "SLUS_208.51"
+        ]
+      },
+      "dumps": [
+        {
+          "name": "Ace Combat 5: The Unsung War (USA) (En,Ja)",
+          "size": 4440719360,
+          "crc32": "aa955654"
+        }
+      ]
     }
   ],
   "config": [
@@ -676,10 +696,13 @@
     }
   ],
   "start": {
-    "program": "EagleFive-x86_64.AppImage",
+    "program": [
+      "EagleFive-x86_64.AppImage"
+    ],
     "args": [
       "--disc",
       "{input:game}"
-    ]
+    ],
+    "opens": "game"
   }
 }
