@@ -49,6 +49,14 @@ on Linux systems:
 - **RecompLauncher support** — ships an embedded `recomplauncher.json` manifest inside
   the AppImage, respects `RECOMPLAUNCHER_DATA`, and skips the Python launcher when invoked
   with `--disc` or `RECOMPLAUNCHER_DATA`.
+- **Controls, audio, saves & display (`v0.5.0`)** — `LS+RS` menu shortcut, `F12` PNG
+  screenshots, bindable `Delete`, idle cursor auto-hide, mouse flight, PCSX2 save import,
+  stereo start-up with optional 5.1 surround upmix, memory card backups and
+  auto-continue, native 16:9 with cutscene fill, and an FOV slider with cockpit side
+  geometry fixes. See [Controls, Shortcuts, and Settings](#controls-shortcuts-and-settings).
+- **Vulkan, GS & stability (`v0.5.0`)** — dynamic Vulkan 1.3 loading and Wayland/Steam Deck
+  hardening, GS texture/memory and shadow pool (`4096`) improvements, hangar Display fix,
+  IPU cutscene DMA fix, and EE FPU round-toward-zero replay fix.
 
 ---
 
@@ -116,6 +124,44 @@ wrong with the inputs.
 
 The generated sources are derived from the game, so `generated/` is gitignored
 (except `ps2_vu1_progs.inc`). Never commit it, the ISO or `SLUS_208.51`.
+
+---
+
+## Controls, Shortcuts, and Settings
+
+All options below are available in the in-game settings menu or in `ac5_settings.ini`.
+
+### Shortcuts & UI
+
+- **`F4` or `LS+RS` (`L3+R3`)** — opens and closes the settings menu (a brief hint is shown at game start).
+- **`F12`** — saves the window as a PNG (`ac5_*.png`, written atomically via `.part`) inside a `screenshots` folder next to `ac5_settings.ini` (or in the working folder).
+- **`Delete` / `Backspace`** — `Delete` can be bound to game actions; `Backspace` clears a binding.
+- **`Esc`** — asks for confirmation before quitting.
+- **Idle cursor hiding** — hides the mouse pointer after 2 seconds of inactivity outside the menu.
+
+### Input & Controls
+
+- **Mouse flight controls** — fly the aircraft using the mouse.
+- **Analog tab & full-range sticks** — the game's internal stick dead zone is narrowed from `64` to `2`, linear response and diagonal scale correction are enabled by default, analog pressure passes through on `L1`/`R1` as well as `L2`/`R2`, and the **Analog** tab displays bindings, live pressure, and held/released state for all four shoulder buttons.
+- **Map zoom** — pressing `Square` steps through the map's two zoom levels.
+
+### Audio
+
+- Starts in **stereo** (fixing mono initialization at start-up) and keeps the game's own **Sound** option synchronized.
+- **Audio tab (`[audio] output`)** — `0` for stereo (default), `1` for optional 5.1 surround upmix (requires a 6+ channel output setup).
+
+### Saves & Memory Card
+
+- **Safe commits & automatic backups** — save updates stay intact on the card until the new write completes. Before the first change of each session, the card is backed up to `card0.ps2mc.bak1`, keeping `.bak2` and `.bak3` from previous sessions. To restore one, close the game and rename it to `card0.ps2mc`.
+- **Continue from the latest save (`[game] auto_continue`)** — defaults to `1`, loading your last used save at start-up so Campaign offers Continue (`0` keeps the original behavior).
+- **PCSX2 save import** — supports importing Ace Combat 5 saves from a PCSX2 memory card.
+- **Environment variables** — set `PS2_SAVE_DIR` to store saves in another folder, or `PS2_TRACE_MC=1` to log memory card calls.
+
+### Widescreen, Cutscenes & Camera
+
+- **Native 16:9 (`[display] game_16_9`)** — defaults to `1`, keeping the game's own screen setting on 16:9 (`0` leaves it to the game's options menu). The older patch is kept under a collapsible **Legacy widescreen patch** entry in the **Display** tab and holds the game's option at 4:3 while enabled so the two do not stack.
+- **Cutscenes fill the screen (`[display] cutscene_fill`)** — defaults to `1`, enlarging 406-line story cutscenes to fill 16:9 screens (crops about 5% at each side).
+- **Field of view (`[display] fov_extra`)** — `0` to `30` degrees added to the view in missions, with or without widescreen (`0` is the game's default). Cockpit side pieces remain visible on widened views.
 
 ---
 
