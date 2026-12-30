@@ -4,8 +4,30 @@ REPO_ROOT="$(cd "$HERE/.." && pwd)"
 export PATH="$HERE/usr/bin:$PATH"
 export LD_LIBRARY_PATH="$HERE/usr/lib:${LD_LIBRARY_PATH:-}"
 
-DATA="${XDG_DATA_HOME:-$HOME/.local/share}/eagle_five"
-mkdir -p "$DATA"
+HAS_DISC=0
+HAS_DATA=0
+DATA_ARG=""
+PREV=""
+for arg in "$@"; do
+    if [ "$PREV" = "--data" ]; then
+        DATA_ARG="$arg"
+        PREV=""
+        continue
+    fi
+    case "$arg" in
+        --disc|--disc=*) HAS_DISC=1 ;;
+        --data) HAS_DATA=1; PREV="--data" ;;
+        --data=*) HAS_DATA=1; DATA_ARG="${arg#--data=}" ;;
+    esac
+done
+
+if [ -n "$DATA_ARG" ]; then
+    mkdir -p "$DATA_ARG"
+    DATA="$(cd "$DATA_ARG" && pwd)"
+else
+    DATA="${RECOMPLAUNCHER_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/eagle_five}"
+    mkdir -p "$DATA"
+fi
 
 if [ -d "$HERE/usr/share/eagle_five" ]; then
     SHARE="$HERE/usr/share/eagle_five"
@@ -29,30 +51,31 @@ fi
 [ -f "$DATA/ac5_settings.ini" ] || [ ! -f "$INI_SRC" ] || cp "$INI_SRC" "$DATA/ac5_settings.ini"
 [ -f "$DATA/ac5_pipelines.keys" ] || [ ! -f "$KEYS_SRC" ] || cp "$KEYS_SRC" "$DATA/ac5_pipelines.keys"
 
-cd "$DATA"
+if [ "$HAS_DATA" -eq 0 ]; then
+    cd "$DATA"
+fi
 AC5_BIN="$HERE/usr/bin/ac5"
 [ -x "$AC5_BIN" ] || AC5_BIN="$REPO_ROOT/build/ac5"
 export AC5_BIN
 export PS2_SETTINGS_FILE="$DATA/ac5_settings.ini"
 
 launch_direct() {
-    # Se ja passou --disc na linha de comando, respeita direto
-    for arg in "$@"; do
-        if [ "$arg" = "--disc" ]; then
-            exec "$AC5_BIN" --data "$DATA" "$@"
+    local extra=()
+    [ "$HAS_DATA" -eq 0 ] && extra+=(--data "$DATA")
+    if [ "$HAS_DISC" -eq 0 ]; then
+        ISO=""
+        [ -f "$DATA/iso_path.txt" ] && ISO="$(cat "$DATA/iso_path.txt")"
+        if [ -n "$ISO" ] && [ -f "$ISO" ]; then
+            extra+=(--disc "$ISO")
         fi
-    done
-
-    # ISO salva por versoes antigas
-    ISO=""
-    [ -f "$DATA/iso_path.txt" ] && ISO="$(cat "$DATA/iso_path.txt")"
-    if [ -n "$ISO" ] && [ -f "$ISO" ]; then
-        exec "$AC5_BIN" --data "$DATA" --disc "$ISO" "$@"
     fi
-
-    # O ac5 pede a ISO e gera o ps2_image.bin sozinho
-    exec "$AC5_BIN" --data "$DATA" "$@"
+    exec "$AC5_BIN" "${extra[@]}" "$@"
 }
+
+# Chamada pelo RecompLauncher ou com --disc na CLI: inicia o jogo direto
+if [ "$HAS_DISC" -eq 1 ] || [ -n "${RECOMPLAUNCHER_DATA:-}" ]; then
+    launch_direct "$@"
+fi
 
 MISSING=""
 if [ ! -f "$LAUNCHER" ]; then

@@ -1,6 +1,7 @@
 {
   "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
   "format": 1,
+  "repo": "Harold0777/eagle_five_recomp",
   "inputs": [
     {
       "id": "game",
@@ -10,8 +11,672 @@
       }
     }
   ],
+  "config": [
+    {
+      "id": "settings",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{data}/ac5_settings.ini"
+        }
+      ]
+    }
+  ],
+  "settings": [
+    {
+      "id": "graphics_preset",
+      "label": "Graphics Preset",
+      "in": "settings",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Low",
+          "set": {
+            "graphics.preset": "0"
+          }
+        },
+        {
+          "label": "Medium",
+          "set": {
+            "graphics.preset": "1"
+          }
+        },
+        {
+          "label": "High",
+          "set": {
+            "graphics.preset": "2"
+          }
+        },
+        {
+          "label": "Ultra",
+          "set": {
+            "graphics.preset": "3"
+          }
+        },
+        {
+          "label": "Custom",
+          "set": {
+            "graphics.preset": "4"
+          }
+        }
+      ],
+      "defaults": {
+        "graphics.preset": "0"
+      }
+    },
+    {
+      "id": "internal_resolution",
+      "label": "Internal Resolution Scale",
+      "in": "settings",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Auto",
+          "set": {
+            "graphics.internal_resolution": "0"
+          }
+        },
+        {
+          "label": "1x Native (640x448)",
+          "set": {
+            "graphics.internal_resolution": "1"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "graphics.internal_resolution": "2"
+          }
+        },
+        {
+          "label": "3x",
+          "set": {
+            "graphics.internal_resolution": "3"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "graphics.internal_resolution": "4"
+          }
+        },
+        {
+          "label": "5x",
+          "set": {
+            "graphics.internal_resolution": "5"
+          }
+        },
+        {
+          "label": "6x",
+          "set": {
+            "graphics.internal_resolution": "6"
+          }
+        },
+        {
+          "label": "7x",
+          "set": {
+            "graphics.internal_resolution": "7"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "graphics.internal_resolution": "8"
+          }
+        }
+      ],
+      "defaults": {
+        "graphics.internal_resolution": "1"
+      }
+    },
+    {
+      "id": "texture_filter",
+      "label": "Texture Filtering",
+      "in": "settings",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Game Default",
+          "set": {
+            "graphics.texture_filter": "0"
+          }
+        },
+        {
+          "label": "Force Nearest",
+          "set": {
+            "graphics.texture_filter": "1"
+          }
+        },
+        {
+          "label": "Force Bilinear",
+          "set": {
+            "graphics.texture_filter": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "graphics.texture_filter": "0"
+      }
+    },
+    {
+      "id": "anisotropy",
+      "label": "Anisotropic Filtering",
+      "in": "settings",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "graphics.anisotropy": "0"
+          }
+        },
+        {
+          "label": "2x",
+          "set": {
+            "graphics.anisotropy": "2"
+          }
+        },
+        {
+          "label": "4x",
+          "set": {
+            "graphics.anisotropy": "4"
+          }
+        },
+        {
+          "label": "8x",
+          "set": {
+            "graphics.anisotropy": "8"
+          }
+        },
+        {
+          "label": "16x",
+          "set": {
+            "graphics.anisotropy": "16"
+          }
+        }
+      ],
+      "defaults": {
+        "graphics.anisotropy": "0"
+      }
+    },
+    {
+      "id": "deinterlace",
+      "label": "Deinterlacing",
+      "in": "settings",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "graphics.deinterlace": "0"
+          }
+        },
+        {
+          "label": "On (Weave)",
+          "set": {
+            "graphics.deinterlace": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "graphics.deinterlace": "1"
+      }
+    },
+    {
+      "id": "scale_filter",
+      "label": "Scale Filter",
+      "in": "settings",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Nearest",
+          "set": {
+            "graphics.scale_filter": "0"
+          }
+        },
+        {
+          "label": "Bilinear",
+          "set": {
+            "graphics.scale_filter": "1"
+          }
+        },
+        {
+          "label": "Sharp Bilinear",
+          "set": {
+            "graphics.scale_filter": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "graphics.scale_filter": "1"
+      }
+    },
+    {
+      "id": "fxaa",
+      "label": "FXAA Anti-Aliasing",
+      "in": "settings",
+      "group": "Graphics",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "postfx.fxaa": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "postfx.fxaa": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "postfx.fxaa": "0"
+      }
+    },
+    {
+      "id": "sharpen",
+      "label": "Sharpening",
+      "in": "settings",
+      "group": "Graphics",
+      "slider": {
+        "key": "postfx.sharpen",
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.05,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "postfx.sharpen": "0.00"
+      }
+    },
+    {
+      "id": "widescreen",
+      "label": "Widescreen (16:9 Patch)",
+      "in": "settings",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "display.widescreen": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "display.widescreen": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "display.widescreen": "0"
+      }
+    },
+    {
+      "id": "aspect",
+      "label": "Aspect Ratio",
+      "in": "settings",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Stretch",
+          "set": {
+            "display.aspect": "0"
+          }
+        },
+        {
+          "label": "Auto",
+          "set": {
+            "display.aspect": "1"
+          }
+        },
+        {
+          "label": "4:3",
+          "set": {
+            "display.aspect": "2"
+          }
+        },
+        {
+          "label": "16:9",
+          "set": {
+            "display.aspect": "3"
+          }
+        },
+        {
+          "label": "Custom",
+          "set": {
+            "display.aspect": "4"
+          }
+        }
+      ],
+      "defaults": {
+        "display.aspect": "0"
+      }
+    },
+    {
+      "id": "hud_layout",
+      "label": "Widescreen HUD Layout",
+      "in": "settings",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Stretched",
+          "set": {
+            "display.hud_layout": "0"
+          }
+        },
+        {
+          "label": "4:3 Centered",
+          "set": {
+            "display.hud_layout": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "display.hud_layout": "1"
+      }
+    },
+    {
+      "id": "window_mode",
+      "label": "Window Mode",
+      "in": "settings",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "display.window_mode": "0"
+          }
+        },
+        {
+          "label": "Borderless Fullscreen",
+          "set": {
+            "display.window_mode": "1"
+          }
+        },
+        {
+          "label": "Exclusive Fullscreen",
+          "set": {
+            "display.window_mode": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "display.window_mode": "0"
+      }
+    },
+    {
+      "id": "present_mode",
+      "label": "Present Mode",
+      "in": "settings",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Mailbox",
+          "set": {
+            "display.present_mode": "0"
+          }
+        },
+        {
+          "label": "VSync (FIFO)",
+          "set": {
+            "display.present_mode": "1"
+          }
+        },
+        {
+          "label": "Immediate",
+          "set": {
+            "display.present_mode": "2"
+          }
+        },
+        {
+          "label": "Adaptive VSync",
+          "set": {
+            "display.present_mode": "3"
+          }
+        }
+      ],
+      "defaults": {
+        "display.present_mode": "0"
+      }
+    },
+    {
+      "id": "fps_limit",
+      "label": "Frame Rate Limit",
+      "in": "settings",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "display.fps_limit": "0"
+          }
+        },
+        {
+          "label": "30 FPS",
+          "set": {
+            "display.fps_limit": "30"
+          }
+        },
+        {
+          "label": "60 FPS",
+          "set": {
+            "display.fps_limit": "60"
+          }
+        },
+        {
+          "label": "90 FPS",
+          "set": {
+            "display.fps_limit": "90"
+          }
+        },
+        {
+          "label": "120 FPS",
+          "set": {
+            "display.fps_limit": "120"
+          }
+        },
+        {
+          "label": "240 FPS",
+          "set": {
+            "display.fps_limit": "240"
+          }
+        }
+      ],
+      "defaults": {
+        "display.fps_limit": "0"
+      }
+    },
+    {
+      "id": "show_fps",
+      "label": "Show FPS",
+      "in": "settings",
+      "group": "Display",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "display.show_fps": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "display.show_fps": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "display.show_fps": "0"
+      }
+    },
+    {
+      "id": "square_latch",
+      "label": "Square Radar Latch",
+      "in": "settings",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "input.square_latch": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "input.square_latch": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "input.square_latch": "0"
+      }
+    },
+    {
+      "id": "diagonal_correction",
+      "label": "Diagonal Scale Correction",
+      "in": "settings",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "analog.diagonal_correction": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "analog.diagonal_correction": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "analog.diagonal_correction": "1"
+      }
+    },
+    {
+      "id": "analog_deadzone",
+      "label": "Analog Deadzone",
+      "in": "settings",
+      "group": "Controls",
+      "slider": {
+        "key": "analog.deadzone",
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.01,
+        "format": "%.2f"
+      },
+      "defaults": {
+        "analog.deadzone": "0.00"
+      }
+    },
+    {
+      "id": "mouse_enabled",
+      "label": "Mouse Flight & Aim",
+      "in": "settings",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "mouse.enabled": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "mouse.enabled": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "mouse.enabled": "0"
+      }
+    },
+    {
+      "id": "mouse_roll",
+      "label": "Mouse Horizontal Axis",
+      "in": "settings",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Yaw (L2/R2)",
+          "set": {
+            "mouse.roll": "0"
+          }
+        },
+        {
+          "label": "Roll (Left Stick)",
+          "set": {
+            "mouse.roll": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "mouse.roll": "1"
+      }
+    },
+    {
+      "id": "mouse_invert_y",
+      "label": "Invert Mouse Y",
+      "in": "settings",
+      "group": "Controls",
+      "choices": [
+        {
+          "label": "Nose Down on Up",
+          "set": {
+            "mouse.invert_y": "0"
+          }
+        },
+        {
+          "label": "Nose Up on Up",
+          "set": {
+            "mouse.invert_y": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "mouse.invert_y": "0"
+      }
+    },
+    {
+      "id": "mouse_sensitivity",
+      "label": "Flight Mouse Sensitivity",
+      "in": "settings",
+      "group": "Controls",
+      "slider": {
+        "key": "mouse.sensitivity",
+        "min": 0.1,
+        "max": 3.0,
+        "step": 0.1,
+        "format": "%.1f"
+      },
+      "defaults": {
+        "mouse.sensitivity": "1.0"
+      }
+    },
+    {
+      "id": "mouse_look_sensitivity",
+      "label": "Camera Look Sensitivity",
+      "in": "settings",
+      "group": "Controls",
+      "slider": {
+        "key": "mouse.look_sensitivity",
+        "min": 0.1,
+        "max": 3.0,
+        "step": 0.1,
+        "format": "%.1f"
+      },
+      "defaults": {
+        "mouse.look_sensitivity": "1.0"
+      }
+    }
+  ],
   "start": {
-    "program": "ac5",
+    "program": "EagleFive-x86_64.AppImage",
     "args": [
       "--disc",
       "{input:game}"
