@@ -749,7 +749,7 @@ def tr(text):
     return entry.get(LANG, entry.get("en", text)) if entry else text
 
 
-LAUNCHER_VERSION = "0.5.0"
+LAUNCHER_VERSION = "0.5.5"
 GITHUB_REPO = "Harold0777/eagle_five_recomp"
 RELEASES_API_URL = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 RELEASES_URL_PREFIX = f"https://github.com/{GITHUB_REPO}/"
