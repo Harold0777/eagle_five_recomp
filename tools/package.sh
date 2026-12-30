@@ -38,6 +38,11 @@ else
     exit 1
 fi
 
+echo "[+] Binario: $BIN"
+if [ -z "${BUILD_DIR:-}" ] && [ -x "$ROOT/build-appimage/ac5" ] && [ "$ROOT/build-appimage/ac5" -nt "$BIN" ]; then
+    echo "[!] Aviso: build-appimage/ac5 e mais recente que $BIN (use BUILD_DIR=build-appimage para empacotar o mesmo binario do AppImage)."
+fi
+
 [ -f "$ROOT/tools/ac5_launcher.py" ] || { echo "[!] Launcher nao encontrado"; exit 1; }
 
 # --- o binario nao pode ser mais antigo que o ultimo commit do runtime ---
@@ -115,7 +120,10 @@ fi
 cat > "$STAGE/run.sh" <<'EOF2'
 #!/usr/bin/env bash
 cd "$(dirname "$0")"
-exec python3 tools/ac5_launcher.py "$@"
+if command -v python3 >/dev/null 2>&1; then
+    exec python3 tools/ac5_launcher.py "$@"
+fi
+exec ./ac5 "$@"
 EOF2
 chmod +x "$STAGE/run.sh"
 
@@ -136,7 +144,7 @@ if find "$STAGE" \( -iname 'ps2_image*' -o -iname 'SLUS_*' -o -iname '*.iso' \) 
     exit 1
 fi
 
-cp -f recomplauncher.json "$STAGE/" 2>/dev/null || true
+# recomplauncher.json e especifico do AppImage (start.program aponta para o .AppImage)
 
 # --- gerar tar + sha256 ---
 cd "$DIST"
