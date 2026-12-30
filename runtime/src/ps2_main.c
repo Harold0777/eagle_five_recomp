@@ -1,4 +1,5 @@
 #include "ps2_runtime.h"
+#include "ps2_continue.h"
 #include "ps2_settings.h"
 #include "ps2_image.h"
 #include "ps2_ui.h"
@@ -700,6 +701,7 @@ int main(int argc, char **argv) {
     rn_vp_init();
     rn_intent_init();
     rn_fixes_init();
+    ps2_continue_attach();
     if (want_selftest) {
         int bad;
         ps2_sif_hle_init();

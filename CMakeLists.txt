@@ -61,6 +61,7 @@ set(RUNTIME_SOURCES
     runtime/src/ps2_vu.c
     runtime/src/ps2_ipu.c
     runtime/src/ps2_kernel.c
+    runtime/src/ps2_continue.c
     runtime/src/ps2_spu2.c
     runtime/src/ps2_nustream.c
     runtime/src/ps2_memcard.c
@@ -168,6 +169,7 @@ endif()
 
 set(REPLAY_SOURCES ${RUNTIME_SOURCES})
 list(REMOVE_ITEM REPLAY_SOURCES runtime/src/ps2_main.c
+                                runtime/src/ps2_continue.c
                                 runtime/src/ps2_lua.c
                                 runtime/src/ps2_modapi.c
                                 runtime/src/ps2_mod.c
