@@ -559,11 +559,60 @@ void tab_quick() {
         ImGui::SetItemTooltip("%s", PRESETS[i].blurb);
         if (i > PS2_PRESET_LOW) ImGui::SameLine();
     }
-    if (ps2_cfg.preset == PS2_PRESET_CUSTOM)
+    bool deck_sel = ps2_cfg.internal_res == 2
+        && ps2_cfg.tex_filter == PS2_TEXFILTER_GAME
+        && ps2_cfg.anisotropy == 8
+        && ps2_cfg.deinterlace != 0
+        && ps2_cfg.fxaa != 0
+        && ps2_cfg.scale_filter == PS2_SCALE_SHARP
+        && ps2_cfg.sharpen >= 0.145f && ps2_cfg.sharpen <= 0.155f
+        && ps2_cfg.window_mode == PS2_WIN_BORDERLESS
+        && ps2_cfg.aspect == PS2_ASPECT_16_9
+        && ps2_cfg.integer_scale == 0
+        && ps2_cfg.widescreen != 0
+        && ps2_cfg.hud_layout == PS2_HUD_CENTERED
+        && ps2_cfg.present_mode == PS2_PRESENT_FIFO
+        && ps2_cfg.fps_limit == 60;
+    if (deck_sel)
+        ImGui::TextWrapped("Steam Deck: 2x internal resolution (1280x896), 8x anisotropic "
+                           "filtering, sharp-bilinear scaling with light sharpening (0.15), "
+                           "FXAA on, 16:9 widescreen with 4:3 HUD, borderless 1280x800, "
+                           "VSync (FIFO), 60 FPS cap.");
+    else if (ps2_cfg.preset == PS2_PRESET_CUSTOM)
         ImGui::TextWrapped("Custom: options have been changed individually on the other tabs.");
     else
         ImGui::TextWrapped("%s: %s", PRESETS[ps2_cfg.preset].name, PRESETS[ps2_cfg.preset].blurb);
     internal_res_status();
+    if (deck_sel) {
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.18f, 0.44f, 0.62f, 1.0f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.24f, 0.52f, 0.72f, 1.0f));
+    }
+    if (ImGui::Button("Steam Deck (1280x800, 60 FPS)",
+                      ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetFrameHeight() * 1.8f))) {
+        ps2_cfg.preset = PS2_PRESET_CUSTOM;
+        ps2_cfg.internal_res = 2;
+        ps2_cfg.tex_filter = PS2_TEXFILTER_GAME;
+        ps2_cfg.anisotropy = 8;
+        ps2_cfg.deinterlace = 1;
+        ps2_cfg.fxaa = 1;
+        ps2_cfg.scale_filter = PS2_SCALE_SHARP;
+        ps2_cfg.sharpen = 0.15f;
+        ps2_cfg.window_mode = PS2_WIN_BORDERLESS;
+        ps2_cfg.fullscreen_type = PS2_WIN_BORDERLESS;
+        ps2_cfg.window_w = 1280;
+        ps2_cfg.window_h = 800;
+        ps2_cfg.aspect = PS2_ASPECT_16_9;
+        ps2_cfg.integer_scale = 0;
+        ps2_cfg.widescreen = 1;
+        ps2_cfg.hud_layout = PS2_HUD_CENTERED;
+        ps2_cfg.present_mode = PS2_PRESENT_FIFO;
+        ps2_cfg.fps_limit = 60;
+        changed(PS2_CFG_SAMPLER | PS2_CFG_WINDOW | PS2_CFG_SWAPCHAIN | PS2_CFG_FPS);
+    }
+    if (deck_sel) ImGui::PopStyleColor(2);
+    ImGui::SetItemTooltip("Borderless 1280x800, 2x internal resolution, 8x anisotropy, "
+                          "sharp bilinear, sharpen 0.15, FXAA on, 16:9 widescreen with "
+                          "4:3 HUD, VSync (FIFO), 60 FPS cap.");
 
     ImGui::SeparatorText("Display");
     resolution_controls();

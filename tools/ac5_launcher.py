@@ -1006,7 +1006,7 @@ def page_of(sec):
     return PAGE_SECTIONS.get(sec, "adv")
 
 
-ANISO = [(tr("Desligado"), "1"), ("2x", "2"), ("4x", "4"), ("8x", "8"), ("16x", "16")]
+ANISO = [(tr("Desligado"), "0"), ("2x", "2"), ("4x", "4"), ("8x", "8"), ("16x", "16")]
 BOOL_STYLES = [("1", "0"), ("true", "false"), ("yes", "no"), ("on", "off")]
 # Resolução interna: 0 = automática, N = N x 640x448 (nativa do PS2)
 INTERNAL_RES = [(tr("Automática (cobre a janela)"), "0")] + [
@@ -1041,6 +1041,18 @@ HW_PRESETS = {
     "low": _hw(0, 1, 1, 0, 0, False, 0.0, 1.0, 1.0, "60"),
     "medium": _hw(1, 2, 0, 4, 1, True, 0.55, 1.10, 1.05, "0"),
     "high": _hw(2, 3, 0, 16, 2, True, 0.85, 1.0, 1.0, "0"),
+    "steam deck": {
+        **_hw(4, 2, 0, 8, 2, True, 0.15, 1.0, 1.0, "60"),
+        ("display", "window_mode"): "1",
+        ("display", "fullscreen_type"): "1",
+        ("display", "window_width"): "1280",
+        ("display", "window_height"): "800",
+        ("display", "aspect"): "3",
+        ("display", "integer_scale"): False,
+        ("display", "widescreen"): True,
+        ("display", "hud_layout"): "1",
+        ("display", "present_mode"): "1",
+    },
 }
 
 # (tipo, rótulo, ...) por (seção, chave)
@@ -2242,6 +2254,7 @@ class Launcher(W.QMainWindow):
             hbar.addWidget(ghost(tr("BAIXO"), lambda: self.apply_hw_preset("low")))
             hbar.addWidget(ghost(tr("MÉDIO"), lambda: self.apply_hw_preset("medium")))
             hbar.addWidget(ghost(tr("ALTO"), lambda: self.apply_hw_preset("high")))
+            hbar.addWidget(ghost("STEAM DECK", lambda: self.apply_hw_preset("steam deck")))
             hbar.addStretch()
             v.addLayout(hbar)
 
@@ -2867,12 +2880,119 @@ class Launcher(W.QMainWindow):
             save_lang_pref(choice)
         except Exception:
             pass
+def _find_ac5_bin():
+    env_bin = os.environ.get("AC5_BIN")
+    if env_bin:
+        p = Path(env_bin)
+        if p.is_file() and (sys.platform == "win32" or os.access(p, os.X_OK)):
+            return p
+    here = Path(__file__).resolve().parent
+    names = ("ac5.exe", "ac5") if sys.platform == "win32" else ("ac5",)
+    for d in (
+        here.parent / "build",
+        here.parent,
+        here,
+        here.parent.parent / "bin",
+        here.parent.parent / "usr" / "bin",
+    ):
+        for n in names:
+            c = d / n
+            if c.is_file() and (sys.platform == "win32" or os.access(c, os.X_OK)):
+                return c
+    return None
+
+
+def _launch_direct_no_qt(ac5_bin, extra_args):
+    args = [str(ac5_bin)]
+    has_data = any(a == "--data" or a.startswith("--data=") for a in extra_args)
+    has_disc = any(a == "--disc" or a.startswith("--disc=") for a in extra_args)
+    data_dir = None
+
+    if not has_data:
+        env_ini = os.environ.get("PS2_SETTINGS_FILE")
+        if env_ini:
+            data_dir = Path(env_ini).resolve().parent
+        elif ac5_bin.parent.name == "bin" and ac5_bin.parent.parent.name == "usr":
+            xdg = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+            data_dir = Path(xdg) / "eagle_five"
+        elif ac5_bin.parent.name == "build":
+            data_dir = ac5_bin.parent.parent
+        else:
+            data_dir = ac5_bin.parent
+        data_dir.mkdir(parents=True, exist_ok=True)
+        args.extend(["--data", str(data_dir)])
+    else:
+        for i, a in enumerate(extra_args):
+            if a == "--data" and i + 1 < len(extra_args):
+                data_dir = Path(extra_args[i + 1])
+                break
+            if a.startswith("--data="):
+                data_dir = Path(a.split("=", 1)[1])
+                break
+
+    if not has_disc and data_dir is not None:
+        iso_txt = data_dir / "iso_path.txt"
+        if iso_txt.is_file():
+            try:
+                iso = iso_txt.read_text(encoding="utf-8", errors="ignore").strip()
+            except OSError:
+                iso = ""
+            if iso and Path(iso).is_file():
+                args.extend(["--disc", iso])
+
+    args.extend(extra_args)
+    if sys.platform == "win32":
+        sys.exit(subprocess.call(args))
+    os.execv(args[0], args)
+
+
+def _prompt_missing_components(missing, can_launch):
+    header = "Não foi possível abrir o launcher porque faltam os seguintes componentes:\n\n"
+    body = "".join(f"- {m}\n" for m in missing)
+    install = "\nInstale no Linux (Arch/CachyOS): sudo pacman -S pyside6\nWindows/macOS: pip install PySide6"
+    if not can_launch:
+        msg = header + body + install
+        print(msg, file=sys.stderr)
+        return False
+
+    msg = header + body + install + "\n\nDeseja iniciar o jogo diretamente sem o launcher (seletor de ISO simples)?"
+    has_gui = bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ret = ctypes.windll.user32.MessageBoxW(0, msg, "Eagle Five - Launcher indisponível", 0x34)
+            return ret == 6
+        except Exception:
+            pass
+    if has_gui and shutil.which("kdialog"):
+        return subprocess.run([
+            "kdialog", "--title", "Eagle Five - Launcher indisponível",
+            "--yes-label", "Iniciar jogo direto", "--no-label", "Cancelar",
+            "--warningyesno", msg,
+        ]).returncode == 0
+    if has_gui and shutil.which("zenity"):
+        return subprocess.run([
+            "zenity", "--question", "--title=Eagle Five - Launcher indisponível",
+            "--ok-label=Iniciar jogo direto", "--cancel-label=Cancelar",
+            "--text=" + msg,
+        ]).returncode == 0
+    if sys.stdin is not None and sys.stdin.isatty():
+        print(msg + "\n\n[S/n]: ", end="", flush=True)
+        ans = sys.stdin.readline().strip().lower()
+        return not ans.startswith("n")
+    print(msg + "\nIniciando jogo diretamente...", file=sys.stderr)
+    return True
+
+
 def main():
     if QtCore is None:
-        print(tr("Falta o Qt6 para Python. Instale com:\n"
-              "  Linux (Arch): sudo pacman -S pyside6\n"
-              "  Windows/macOS: pip install PySide6"))
-        sys.exit(1)
+        missing = ["Binding Qt6 para Python (PySide6 ou PyQt6)"]
+        ac5_bin = _find_ac5_bin()
+        if ac5_bin is None:
+            missing.append("Executável do jogo (ac5)")
+        if not _prompt_missing_components(missing, ac5_bin is not None):
+            sys.exit(0 if ac5_bin is not None else 1)
+        _launch_direct_no_qt(ac5_bin, sys.argv[1:])
     app = W.QApplication(sys.argv)
     app.setStyleSheet(STYLE)
     win = Launcher()
