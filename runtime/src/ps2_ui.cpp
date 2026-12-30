@@ -560,6 +560,18 @@ void internal_res_control() {
     internal_res_status();
 }
 
+
+void layout_control() {
+    static const char *const LAYOUTS[] = { "Classic (PS2)", "Modern" };
+    int layout = ps2_cfg.pad_layout;
+    if (ImGui::Combo("Controller layout", &layout, LAYOUTS, 2)) {
+        ps2_settings_set_pad_layout(&ps2_cfg, layout);
+        changed(0);
+    }
+    help("Classic keeps the PS2 layout. Modern swaps L1 with L2, R1 with R2, and "
+         "Square with Select. The game's own button prompts keep the PS2 names.");
+}
+
 void tab_quick() {
     ImGuiStyle &st = ImGui::GetStyle();
     ImGui::SeparatorText("Graphics quality");
@@ -850,8 +862,13 @@ void tab_controller() {
          "released. Shown in the top-right corner.");
     ImGui::TextWrapped("Click a binding, then press a button, or push a stick or trigger in the "
                        "direction you want. Esc cancels; Backspace or a right-click clears it.");
+    layout_control();
     if (ImGui::Button("Reset controller to defaults")) {
+        /* the defaults of the layout picked above */
+        int layout = ps2_cfg.pad_layout;
         ps2_settings_default_bindings(&ps2_cfg, 0, 1);
+        ps2_cfg.pad_layout = PS2_LAYOUT_CLASSIC;
+        ps2_settings_set_pad_layout(&ps2_cfg, layout);
         changed(0);
     }
     binding_table(true);

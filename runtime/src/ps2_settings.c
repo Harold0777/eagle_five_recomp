@@ -136,6 +136,44 @@ void ps2_settings_default_bindings(ps2_settings *s, int keyboard, int pad) {
     }
 }
 
+static void swap_pad(ps2_settings *s, int a, int b) {
+    for (int k = 0; k < PS2_BIND_SLOTS; k++) {
+        int t = s->pad[a][k];
+        s->pad[a][k] = s->pad[b][k];
+        s->pad[b][k] = t;
+    }
+}
+
+void ps2_settings_set_pad_layout(ps2_settings *s, int layout) {
+    layout = layout == PS2_LAYOUT_MODERN ? PS2_LAYOUT_MODERN : PS2_LAYOUT_CLASSIC;
+    if (s->pad_layout == layout) return;
+    swap_pad(s, PS2_ACT_L1, PS2_ACT_L2);
+    swap_pad(s, PS2_ACT_R1, PS2_ACT_R2);
+    swap_pad(s, PS2_ACT_SQUARE, PS2_ACT_SELECT);
+    s->pad_layout = layout;
+}
+
+/* A settings file written before controller_layout existed loads with the
+ * default layout whatever its bindings are. Read the layout off the
+ * first binding slot of the three swapped pairs: all default means Classic, all
+ * swapped means Modern, anything else keeps what the file said. */
+static void detect_pad_layout(ps2_settings *s) {
+    static const int pairs[3][2] = {
+        { PS2_ACT_L1, PS2_ACT_L2 }, { PS2_ACT_R1, PS2_ACT_R2 }, { PS2_ACT_SQUARE, PS2_ACT_SELECT },
+    };
+    ps2_settings d;
+    memset(&d, 0, sizeof d);
+    ps2_settings_default_bindings(&d, 0, 1);
+    int classic = 1, modern = 1;
+    for (int i = 0; i < 3; i++) {
+        const int a = pairs[i][0], b = pairs[i][1];
+        if (s->pad[a][0] != d.pad[a][0] || s->pad[b][0] != d.pad[b][0]) classic = 0;
+        if (s->pad[a][0] != d.pad[b][0] || s->pad[b][0] != d.pad[a][0]) modern = 0;
+    }
+    if (classic) s->pad_layout = PS2_LAYOUT_CLASSIC;
+    else if (modern) s->pad_layout = PS2_LAYOUT_MODERN;
+}
+
 typedef struct {
     int internal_res, tex_filter, anisotropy, deinterlace, fxaa, scale_filter;
     float sharpen;
@@ -196,6 +234,7 @@ void ps2_settings_defaults(ps2_settings *s) {
     s->block_input_in_menu = 1;
     s->game_169 = 1;
     s->movie_fill = 1;
+    s->pad_layout = PS2_LAYOUT_CLASSIC;
     ps2_settings_default_bindings(s, 1, 1);
     s->deadzone = 0.0f;
     s->axis_scale = 1.0f;
@@ -250,6 +289,7 @@ static void sanitize(ps2_settings *s) {
     s->square_latch = s->square_latch != 0;
     s->game_169 = s->game_169 != 0;
     s->movie_fill = s->movie_fill != 0;
+    s->pad_layout = clampi(s->pad_layout, PS2_LAYOUT_CLASSIC, PS2_LAYOUT_MODERN);
     for (int a = 0; a < PS2_ACT_COUNT; a++)
         for (int k = 0; k < PS2_BIND_SLOTS; k++) {
             if (s->key[a][k] < 0 || s->key[a][k] >= PS2_KEY_CODES) s->key[a][k] = 0;
@@ -321,6 +361,8 @@ static const cfg_field fields[] = {
     FF("analog", "button_deadzone", button_deadzone, "triggers and sticks bound to buttons, 0..1"),
     FI("display", "game_16_9", game_169, "1 keep the game's own screen option on 16:9; 0 leave it to the game's options menu"),
     FI("display", "cutscene_fill", movie_fill, "1 story cutscenes fill the 16:9 screen (crops about 5% at each side)"),
+    FI("input", "controller_layout", pad_layout,
+       "0 classic (PS2), 1 modern (L1/L2, R1/R2, Square/Select swapped); the bindings below already carry it, so change it in the F4 menu"),
     FI("analog", "invert_left", invert[0], "0 none, 1 left/right, 2 up/down, 3 both"),
     FI("analog", "invert_right", invert[1], "0 none, 1 left/right, 2 up/down, 3 both"),
     FI("mouse", "enabled", mouse_enabled, "1 on"),
@@ -432,6 +474,7 @@ void ps2_settings_load(void) {
     }
     fclose(f);
     sanitize(&ps2_cfg);
+    detect_pad_layout(&ps2_cfg);
     ps2_cfg.preset = ps2_settings_preset_matches(&ps2_cfg);
     ps2_log("settings: loaded %s", ps2_settings_path());
     log_summary("in use");

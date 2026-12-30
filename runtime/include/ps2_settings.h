@@ -35,6 +35,7 @@ enum { PS2_ASPECT_STRETCH, PS2_ASPECT_AUTO, PS2_ASPECT_4_3, PS2_ASPECT_16_9,
 enum { PS2_PRESENT_MAILBOX, PS2_PRESENT_FIFO, PS2_PRESENT_IMMEDIATE,
        PS2_PRESENT_FIFO_RELAXED };
 enum { PS2_HUD_STRETCHED, PS2_HUD_CENTERED };
+enum { PS2_LAYOUT_CLASSIC, PS2_LAYOUT_MODERN };
 #define PS2_INTERNAL_RES_MAX 8
 
 typedef struct ps2_settings {
@@ -71,6 +72,7 @@ typedef struct ps2_settings {
     int   square_latch;
     int   game_169;      /* 1: keep the game's own screen option on 16:9 */
     int   movie_fill;    /* 1: story cutscenes fill the 16:9 frame */
+    int   pad_layout;    /* PS2_LAYOUT_*: which swap the pad bindings carry */
     int   key[PS2_ACT_COUNT][PS2_BIND_SLOTS];
     int   pad[PS2_ACT_COUNT][PS2_BIND_SLOTS];
     float deadzone;
@@ -93,6 +95,9 @@ enum { PS2_CFG_SWAPCHAIN = 1, PS2_CFG_WINDOW = 2, PS2_CFG_SAMPLER = 4,
 void ps2_settings_defaults(ps2_settings *s);
 void ps2_settings_default_bindings(ps2_settings *s, int keyboard, int pad);
 void ps2_settings_apply_preset(ps2_settings *s, int preset);
+/* Swaps L1/L2, R1/R2, and Square/Select on the pad. Does nothing when
+ * s->pad_layout is that layout already. */
+void ps2_settings_set_pad_layout(ps2_settings *s, int layout);
 int  ps2_settings_preset_matches(const ps2_settings *s);
 void ps2_settings_load(void);
 void ps2_settings_save(void);
