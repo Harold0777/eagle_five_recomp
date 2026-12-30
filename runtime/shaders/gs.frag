@@ -85,7 +85,7 @@ vec4 sample_region_repeat_up(vec2 tc) {
 void main() {
     out_blend = vec4(1.0);
     vec2 tdx = vec2(0.0), tdy = vec2(0.0);
-    if (pc.scale > 1.0 && pc.flags.y != 0u) {
+    if (pc.scale > 1.0 && pc.flags.y != 0u && ((pc.flags.x >> 19) & 1u) != 0u) {
         vec2 tcd = ((pc.flags.x >> 2) & 1u) != 0u
                  ? v_stq.xy : (v_stq.xy / max(v_stq.z, 1e-9)) * pc.tex_size;
         tdx = dFdx(tcd);
@@ -174,8 +174,13 @@ void main() {
         } else if ((pc.flags.z & 3u) == 3u || ((pc.flags.z >> 2) & 3u) == 3u
                    || (own && ((pc.flags.z & 3u) == 0u
                                || ((pc.flags.z >> 2) & 3u) == 0u))) {
-            if (rt_up) t = sample_region_repeat_up(unwrapped_tc);
-            else       t = sample_region_repeat(unwrapped_tc);
+            vec2 lim = min(pc.tex_size, pc.img_size) - 1.0;
+            bool lin_ok = (pc.flags.z & 3u) <= 1u && ((pc.flags.z >> 2) & 3u) <= 1u
+                       && unwrapped_tc.x >= 0.0 && unwrapped_tc.y >= 0.0
+                       && unwrapped_tc.x < lim.x && unwrapped_tc.y < lim.y;
+            if (lin_ok)     t = texture(tex, (unwrapped_tc + 0.5) / pc.img_size);
+            else if (rt_up) t = sample_region_repeat_up(unwrapped_tc);
+            else            t = sample_region_repeat(unwrapped_tc);
         } else {
             t = texture(tex, (tc + 0.5) / pc.img_size);
         }
