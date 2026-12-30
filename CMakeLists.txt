@@ -55,6 +55,7 @@ set(RUNTIME_SOURCES
     runtime/src/ps2_core.c
     runtime/src/ps2_hostprof.c
     runtime/src/ps2_hw.c
+    runtime/src/ps2_moviefill.c
     runtime/src/ps2_gfxq.c
     runtime/src/ps2_gs.c
     runtime/src/ps2_vu.c
@@ -171,6 +172,7 @@ list(REMOVE_ITEM REPLAY_SOURCES runtime/src/ps2_main.c
                                 runtime/src/ps2_modapi.c
                                 runtime/src/ps2_mod.c
                                 runtime/src/ps2_hook.c
+                                runtime/src/ps2_moviefill.c
                                 runtime/src/ps2_patch.c
                                 runtime/src/ps2_params.c
                                 runtime/src/rn/rn_intent.c

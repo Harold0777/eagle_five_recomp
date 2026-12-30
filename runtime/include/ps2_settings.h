@@ -66,6 +66,8 @@ typedef struct ps2_settings {
     float ui_scale;
     int   block_input_in_menu;
     int   square_latch;
+    int   game_169;      /* 1: keep the game's own screen option on 16:9 */
+    int   movie_fill;    /* 1: story cutscenes fill the 16:9 frame */
     int   key[PS2_ACT_COUNT][PS2_BIND_SLOTS];
     int   pad[PS2_ACT_COUNT][PS2_BIND_SLOTS];
     float deadzone;
@@ -102,6 +104,8 @@ const char *ps2_key_name(int scancode);
 const char *ps2_padbind_name(int code);
 
 void ps2_settings_apply_game_patches(void);
+/* 1 when the game itself is drawing for a 16:9 screen. */
+int ps2_game_is_169(void);
 
 /* Stick bytes either side of 128 the game reads as centre.  The game sets 64,
  * ignoring half of each axis; this keeps only enough to hide a resting stick. */

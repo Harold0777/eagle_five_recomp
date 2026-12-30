@@ -5,6 +5,7 @@
 #include "ps2_capture.h"
 #include "ps2_vk.h"
 #include "ps2_settings.h"
+int ps2_moviefill_active(void);
 #include "ps2_ui.h"
 #include "ps2_screenshot.h"
 
@@ -4147,7 +4148,7 @@ static void present_frame(VkCommandBuffer cmd, u32 image_index) {
         if (override_a > 0.0f) aspect_src = override_a;
         else switch (ps2_cfg.aspect) {
         case PS2_ASPECT_AUTO:
-            aspect_src = ps2_cfg.widescreen ? 16.0f / 9.0f : 4.0f / 3.0f;
+            aspect_src = ps2_cfg.widescreen || ps2_game_is_169() ? 16.0f / 9.0f : 4.0f / 3.0f;
             break;
         case PS2_ASPECT_4_3:    aspect_src = 4.0f / 3.0f; break;
         case PS2_ASPECT_16_9:   aspect_src = 16.0f / 9.0f; break;
@@ -4232,6 +4233,15 @@ static void present_frame(VkCommandBuffer cmd, u32 image_index) {
         pp.map[1] = ((float)present_h / (float)rt_h) / scale_y;
         pp.map[2] = (float)present_x / (float)rt_w - ox * pp.map[0];
         pp.map[3] = (float)present_y / (float)rt_h - oy * pp.map[1];
+        if (ps2_moviefill_active()) {
+            /* Show the top 406 of 448 lines and the middle of the width. */
+            const float k = 406.0f / 448.0f;
+            pp.map[0] *= k;
+            pp.map[1] *= k;
+            pp.map[2] = ((float)present_x + 0.5f * (1.0f - k) * (float)present_w) / (float)rt_w
+                        - ox * pp.map[0];
+            pp.map[3] = (float)present_y / (float)rt_h - oy * pp.map[1];
+        }
         pp.bound[0] = ox;
         pp.bound[1] = oy;
         pp.bound[2] = ox + scale_x;
