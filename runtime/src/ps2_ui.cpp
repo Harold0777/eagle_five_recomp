@@ -1184,6 +1184,8 @@ int ps2_ui_blocks_game_input(void) {
 int ps2_ui_event(const SDL_Event *e) {
     if (e && e->type == SDL_EVENT_QUIT) g_setup_quit = 1;
     if (!g_init) return 0;
+    if (g_setup_mode && e->type == SDL_EVENT_KEY_DOWN &&
+        (e->key.key == SDLK_F4 || e->key.key == SDLK_ESCAPE)) return 1;
     if (e->type == SDL_EVENT_KEY_DOWN && e->key.key == SDLK_F4 && !e->key.repeat) {
         ps2_ui_set_visible(!g_visible);
         return 1;
@@ -1215,7 +1217,7 @@ int ps2_ui_event(const SDL_Event *e) {
 
 void ps2_ui_draw(VkCommandBuffer cmd) {
     int square = ps2_video_square_step();
-    if (!g_init || (!shown() && !ps2_cfg.show_fps && !square)) return;
+    if (!g_init || (!shown() && !g_setup_mode && !ps2_cfg.show_fps && !square)) return;
     ImGuiIO &io = ImGui::GetIO();
     if (g_cap == CAP_PAD) io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableGamepad;
     else io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
@@ -1227,11 +1229,11 @@ void ps2_ui_draw(VkCommandBuffer cmd) {
     ImGui::NewFrame();
     if (ps2_cfg.show_fps) draw_fps();
     if (square) draw_square();
-    if (g_visible) {
+    if (g_visible && !g_setup_mode) {
         draw_menu();
         draw_capture_popup();
     }
-    if (shown()) draw_quit_prompt();
+    if (shown() && !g_setup_mode) draw_quit_prompt();
     if (g_setup_mode) { draw_setup_window(); }
     ImGui::Render();
     ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);

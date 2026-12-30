@@ -54,6 +54,7 @@ Terminal=false
 EOF
 
 cat > "$ROOT/packaging/AppRun" <<'EOF'
+#!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "$0")")"
 REPO_ROOT="$(cd "$HERE/.." && pwd)"
 export PATH="$HERE/usr/bin:$PATH"
@@ -90,67 +91,23 @@ AC5_BIN="$HERE/usr/bin/ac5"
 export AC5_BIN
 export PS2_SETTINGS_FILE="$DATA/ac5_settings.ini"
 
-show_error() {
-    if command -v kdialog >/dev/null 2>&1; then
-        kdialog --title "Eagle Five - Erro" --error "$1"
-    elif command -v zenity >/dev/null 2>&1; then
-        zenity --error --title="Eagle Five - Erro" --text="$1"
-    else
-        printf 'Erro: %s\n' "$1" >&2
-    fi
-}
-
-pick_iso() {
-    if command -v kdialog >/dev/null 2>&1; then
-        kdialog --title "Eagle Five - Selecione a ISO do Ace Combat 5" \
-                --getopenfilename "$HOME" "*.iso *.ISO|PS2 ISO (*.iso)"
-    elif command -v zenity >/dev/null 2>&1; then
-        zenity --file-selection \
-               --title="Eagle Five - Selecione a ISO do Ace Combat 5" \
-               --file-filter="PS2 ISO | *.iso *.ISO"
-    elif [ -t 0 ]; then
-        printf 'Caminho completo para a ISO do Ace Combat 5: ' >&2
-        read -r p
-        printf '%s' "$p"
-    fi
-}
-
 launch_direct() {
-    # Se já passou --disc na linha de comando, respeita direto
+    # Se ja passou --disc na linha de comando, respeita direto
     for arg in "$@"; do
         if [ "$arg" = "--disc" ]; then
             exec "$AC5_BIN" --data "$DATA" "$@"
         fi
     done
 
-    ISO_FILE="$DATA/iso_path.txt"
+    # ISO salva por versoes antigas
     ISO=""
-    if [ -f "$ISO_FILE" ]; then
-        ISO="$(cat "$ISO_FILE")"
+    [ -f "$DATA/iso_path.txt" ] && ISO="$(cat "$DATA/iso_path.txt")"
+    if [ -n "$ISO" ] && [ -f "$ISO" ]; then
+        exec "$AC5_BIN" --data "$DATA" --disc "$ISO" "$@"
     fi
 
-    if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
-        ISO="$(pick_iso)"
-        if [ -z "$ISO" ] || [ ! -f "$ISO" ]; then
-            exit 0
-        fi
-        printf '%s\n' "$ISO" > "$ISO_FILE"
-    fi
-
-    if [ ! -f "$DATA/ps2_image.bin" ]; then
-        if ! command -v python3 >/dev/null 2>&1 || [ ! -f "$MAKE_IMAGE" ]; then
-            show_error "Não foi possível gerar ps2_image.bin (python3 ou make_image.py ausente)."
-            exit 1
-        fi
-        ERR="$(python3 "$MAKE_IMAGE" "$ISO" "$DATA" 2>&1)"
-        if [ "$?" -ne 0 ] || [ ! -f "$DATA/ps2_image.bin" ]; then
-            rm -f "$ISO_FILE"
-            show_error "Falha ao extrair ps2_image.bin da ISO selecionada:\n\n$ERR"
-            exit 1
-        fi
-    fi
-
-    exec "$AC5_BIN" --data "$DATA" --disc "$ISO" "$@"
+    # O ac5 pede a ISO e gera o ps2_image.bin sozinho
+    exec "$AC5_BIN" --data "$DATA" "$@"
 }
 
 MISSING=""

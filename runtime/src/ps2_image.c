@@ -229,7 +229,8 @@ uint32_t p_filesz = rd_le32(ph + 16);
 uint32_t p_memsz  = rd_le32(ph + 20);
 
 if (p_type != PT_LOAD || p_memsz == 0) continue;
-if (p_filesz > p_memsz || (uint64_t)p_offset + p_filesz > elf_len) {
+if (p_filesz > p_memsz || (uint64_t)p_offset + p_filesz > elf_len ||
+    (uint64_t)p_vaddr + p_memsz > UINT32_MAX) {
 set_err(err, err_cap, "corrupt PT_LOAD segment %u", i);
 return -1;
 }
@@ -270,31 +271,17 @@ return 0;
 }
 
 int ps2_image_probe(const char *src_path, char *err, size_t err_cap) {
-FILE *fp = fopen(src_path, "rb");
-uint8_t hdr[20];
-uint32_t lba = 0, sz = 0;
+    uint8_t *elf = NULL, *img = NULL;
+    size_t len = 0;
+    uint32_t base = 0, size = 0;
+    int rc;
 
-if (!fp) {
-set_err(err, err_cap, "cannot open '%s': %s", src_path, strerror(errno));
-return -1;
-}
-if (fread(hdr, 1, sizeof(hdr), fp) != sizeof(hdr)) {
-fclose(fp);
-set_err(err, err_cap, "file is too small");
-return -1;
-}
-if (memcmp(hdr, "\x7f" "ELF", 4) == 0) {
-int ok = (hdr[4] == 1 && hdr[5] == 1 && rd_le16(hdr + 0x12) == EM_MIPS);
-fclose(fp);
-if (!ok) set_err(err, err_cap, "not a 32-bit little-endian MIPS ELF");
-return ok ? 0 : -1;
-}
-if (iso_find_elf(fp, &lba, &sz, err, err_cap) != 0) {
-fclose(fp);
-return -1;
-}
-fclose(fp);
-return 0;
+    if (load_elf_bytes(src_path, &elf, &len, err, err_cap) != 0)
+        return -1;
+    rc = elf_to_flat_image(elf, len, &img, &base, &size, err, err_cap);
+    free(elf);
+    if (rc == 0) free(img);
+    return rc;
 }
 
 int ps2_image_build(const char *src_path, const char *out_dir,
@@ -326,10 +313,12 @@ free(img);
 set_err(err, err_cap, "cannot write '%s': %s", tmp_path, strerror(errno));
 return -1;
 }
-if (fwrite(img, 1, size, fp) != size || fclose(fp) != 0) {
-remove(tmp_path);
-free(img);
-set_err(err, err_cap, "failed writing '%s'", tmp_path);
+int write_ok = fwrite(img, 1, size, fp) == size;
+    if (fclose(fp) != 0) write_ok = 0;
+    if (!write_ok) {
+        remove(tmp_path);
+        free(img);
+        set_err(err, err_cap, "failed writing '%s'", tmp_path);
         return -1;
     }
     free(img);
