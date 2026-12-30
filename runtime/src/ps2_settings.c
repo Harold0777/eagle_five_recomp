@@ -211,16 +211,33 @@ void ps2_settings_copy_to_custom_pad(ps2_settings *s) {
 
 /* A file that says Classic or Modern but has other rows (hand edited, or
  * remapped before Custom existed) is Custom: its rows are left as they are. */
-static void detect_pad_layout(ps2_settings *s) {
+static void detect_pad_layout(ps2_settings *s, int saw_layout) {
     ps2_settings rows;
-    if (s->pad_layout == PS2_LAYOUT_CUSTOM) return;
+    int match = -1;
     memset(&rows, 0, sizeof rows);
     for (int layout = PS2_LAYOUT_CLASSIC; layout <= PS2_LAYOUT_MODERN; layout++) {
         layout_rows(&rows, layout);
         if (!memcmp(s->pad, rows.pad, sizeof s->pad)) {
-            s->pad_layout = layout;
-            return;
+            match = layout;
+            break;
         }
+    }
+    if (s->pad_layout == PS2_LAYOUT_CUSTOM) {
+        if (saw_layout && match >= 0 && s->pad_custom_saved)
+            memcpy(s->pad, s->pad_custom, sizeof s->pad);
+        return;
+    }
+    if (match >= 0) {
+        if (saw_layout && match != s->pad_layout)
+            layout_rows(s, s->pad_layout);
+        else
+            s->pad_layout = match;
+        return;
+    }
+    /* External launchers may change input.controller_layout without rewriting [controller]. */
+    if (saw_layout && s->pad_custom_saved && !memcmp(s->pad, s->pad_custom, sizeof s->pad)) {
+        layout_rows(s, s->pad_layout);
+        return;
     }
     s->pad_layout = PS2_LAYOUT_CUSTOM;
 }
@@ -473,6 +490,7 @@ static void log_summary(const char *source) {
 }
 
 void ps2_settings_load(void) {
+    int saw_pad_layout = 0;
     char line[512], section[64] = "";
     FILE *f;
     ps2_settings_defaults(&ps2_cfg);
@@ -535,12 +553,16 @@ void ps2_settings_load(void) {
             if (strcmp(fields[i].section, section) || strcmp(fields[i].key, key)) continue;
             if (fields[i].type == 'i') *(int *)((char *)&ps2_cfg + fields[i].off) = atoi(val);
             else *(float *)((char *)&ps2_cfg + fields[i].off) = strtof(val, NULL);
+            if (!strcmp(section, "input") && !strcmp(key, "controller_layout")) {
+                int v = atoi(val);
+                saw_pad_layout = (v >= PS2_LAYOUT_CLASSIC && v <= PS2_LAYOUT_CUSTOM);
+            }
             break;
         }
     }
     fclose(f);
     sanitize(&ps2_cfg);
-    detect_pad_layout(&ps2_cfg);
+    detect_pad_layout(&ps2_cfg, saw_pad_layout);
     ps2_cfg.preset = ps2_settings_preset_matches(&ps2_cfg);
     ps2_log("settings: loaded %s", ps2_settings_path());
     log_summary("in use");
@@ -587,12 +609,14 @@ void ps2_settings_save(void) {
                 ps2_cfg.pad[a][1], ps2_padbind_name(ps2_cfg.pad[a][0]),
                 ps2_padbind_name(ps2_cfg.pad[a][1]));
     {
-        if (ps2_cfg.pad_custom_saved) {
+        const int custom_on = ps2_cfg.pad_layout == PS2_LAYOUT_CUSTOM;
+        if (ps2_cfg.pad_custom_saved || custom_on) {
+            int (*src)[PS2_BIND_SLOTS] = custom_on ? ps2_cfg.pad : ps2_cfg.pad_custom;
             fprintf(f, "\n[controller_custom]\n; your Custom layout, kept while Classic or Modern is on\n");
             for (int a = 0; a < PS2_ACT_COUNT; a++)
-                fprintf(f, "%-26s = %3d %3d    ; %s, %s\n", act_keys[a], ps2_cfg.pad_custom[a][0],
-                        ps2_cfg.pad_custom[a][1], ps2_padbind_name(ps2_cfg.pad_custom[a][0]),
-                        ps2_padbind_name(ps2_cfg.pad_custom[a][1]));
+                fprintf(f, "%-26s = %3d %3d    ; %s, %s\n", act_keys[a], src[a][0],
+                        src[a][1], ps2_padbind_name(src[a][0]),
+                        ps2_padbind_name(src[a][1]));
         }
     }
     if (ps2_cfg.disc_path[0])

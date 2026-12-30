@@ -243,7 +243,7 @@ void ps2_finish(const char *why) {
     ps2_dump_trace("run summary");
     if (video_active) {
         ps2_video_shutdown();
-        ps2_vk_screenshot("ps2_frame.ppm");
+        if (getenv("PS2_DUMP_FRAME")) ps2_vk_screenshot("ps2_frame.ppm");
     } else {
         dump_framebuffer("ps2_framebuffer.ppm");
     }

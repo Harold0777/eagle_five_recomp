@@ -161,11 +161,18 @@ def find_default_ac5_binary():
 
 
 def find_default_data_dir():
+    rl_data = os.environ.get("RECOMPLAUNCHER_DATA", "").strip()
+    if rl_data:
+        data_dir = os.path.join(rl_data, "generated")
+        os.makedirs(data_dir, exist_ok=True)
+        return data_dir
     repo_root = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
     data_dir = os.path.join(repo_root, "generated")
     if os.path.isdir(data_dir):
         return data_dir
-    user_data = os.path.expanduser("~/.local/share/eagle_five/generated")
+    xdg_data = os.environ.get("XDG_DATA_HOME", "").strip()
+    base = xdg_data if xdg_data else os.path.expanduser("~/.local/share")
+    user_data = os.path.join(base, "eagle_five", "generated")
     os.makedirs(user_data, exist_ok=True)
     return user_data
 
@@ -801,6 +808,8 @@ def _save_update_cache(data):
 
 
 def check_for_update(force=False, timeout=5.0):
+    if os.environ.get("RECOMPLAUNCHER") == "1":
+        return None
     now = time.time()
     cache = _load_update_cache()
     checked_at = float(cache.get("checked_at") or 0)
